@@ -46,7 +46,22 @@ async def send_video(message, path, caption):
 @dp.message(CommandStart())
 async def start(m: types.Message, state: FSMContext):
     await state.clear()
-    await m.answer("🎬 Video Edit Bot\n\nVideo yuboring (20 MB gacha). Kesish, tezlik, format, MP3, GIF, ovozni o‘chirish/almashtirish va matn qo‘shish mavjud.", reply_markup=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="ℹ️ Qo‘llanma")]], resize_keyboard=True))
+    greeting = (
+        "🎬 Video Edit Bot\n\n"
+        "Assalomu alaykum! Video montaj botiga xush kelibsiz.\n\n"
+        "📹 Videongizni yuboring (20 MB gacha).\n\n"
+        "🛠 Mavjud imkoniyatlar:\n"
+        "✂️ Videoni kesish\n"
+        "⚡ Tezlikni o‘zgartirish\n"
+        "📐 Video formatini o‘zgartirish\n"
+        "🎵 MP3 formatida audio ajratish\n"
+        "🎞 GIF yaratish\n"
+        "🔇 Ovozini o‘chirish\n"
+        "🎧 Audio almashtirish\n"
+        "📝 Videoga matn qo‘shish\n\n"
+        "Videoni yuboring va kerakli montaj turini tanlang!"
+    )
+    await m.answer(greeting, reply_markup=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="ℹ️ Qo‘llanma")]], resize_keyboard=True))
 
 @dp.message(F.text == "ℹ️ Qo‘llanma")
 async def help_(m):
