@@ -195,6 +195,57 @@ async def do_audio(m,state,bot):
         await state.clear(); await state.update_data(video=str(src))
     except Exception as e: await m.answer(f"Xato: {str(e)[:400]}")
 
+
+def detect_intent(text):
+    s = (text or "").lower().replace("ё", "е")
+    if any(w in s for w in ["mp3", "audio ajrat", "ovozni ajrat", "musiqani ajrat"]): return "mp3"
+    if any(w in s for w in ["gif", "giff"]): return "gif"
+    if any(w in s for w in ["ovozsiz", "ovozini ochir", "ovozni ochir", "mute", "tovushsiz"]): return "mute"
+    if any(w in s for w in ["9:16", "tik video", "vertikal"]): return "ratio_9_16"
+    if any(w in s for w in ["16:9", "gorizontal", "landshaft"]): return "ratio_16_9"
+    if any(w in s for w in ["1:1", "kvadrat"]): return "ratio_1_1"
+    if any(w in s for w in ["0.5x", "yarim tez", "sekinlashtir", "sekinroq"]): return "speed_0.5"
+    if any(w in s for w in ["1.5x", "tezlashtir", "tezroq", "tezligini oshir"]): return "speed_1.5"
+    if any(w in s for w in ["2x", "ikki baravar"]): return "speed_2"
+    if any(w in s for w in ["kes", "qirq", "trim", "bo'lak"]): return "trim"
+    if any(w in s for w in ["matn qo'sh", "yozuv qo'sh", "text qo'sh", "sarlavha"]): return "watermark"
+    if any(w in s for w in ["audio almashtir", "ovoz almashtir", "boshqa musiqa", "yangi audio"]): return "audio"
+    return None
+
+@dp.message(F.text)
+async def understand_text_request(m: types.Message, state: FSMContext):
+    # Text requests are interpreted only after a video has been uploaded.
+    data = await state.get_data()
+    video_path = data.get("video")
+    if not video_path or not Path(video_path).exists():
+        return
+    action = detect_intent(m.text)
+    if not action:
+        await m.answer(
+            "So‘rovingizni tushunmadim. Videoga quyidagicha topshiriq bering: "
+            "“MP3 qil”, “GIF qil”, “ovozini o‘chir”, “2x tezlashtir”, "
+            "“9:16 formatga o‘tkaz”, “kes” yoki “videoga matn qo‘sh”."
+        )
+        return
+    if action == "trim":
+        await state.set_state(Edit.trim)
+        await m.answer("Qaysi qismni kesay? Boshlanish va tugash vaqtini yuboring. Masalan: 5 15")
+        return
+    if action == "watermark":
+        await state.set_state(Edit.watermark)
+        await m.answer("Videoga qo‘shiladigan matnni yuboring (40 belgigacha).")
+        return
+    if action == "audio":
+        await state.set_state(Edit.audio)
+        await m.answer("Almashtirish uchun MP3 yoki audio fayl yuboring.")
+        return
+    await m.answer("Tushundim. So‘rovingiz bo‘yicha videoni tayyorlayapman…")
+    class RequestShim:
+        data = action
+        message = m
+        async def answer(self): pass
+    await simple(RequestShim(), state)
+
 async def health(request):
     return web.json_response({"ok":True,"service":"video-edit-bot","telegram_configured":bool(TOKEN)})
 
