@@ -2,6 +2,8 @@ import asyncio, logging, os, subprocess, tempfile, uuid
 from pathlib import Path
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, types
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -11,7 +13,12 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("video-edit")
 TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
 PORT = int(os.getenv("PORT", "7860"))
-MAX_BYTES = int(os.getenv("MAX_VIDEO_MB", "20")) * 1024 * 1024
+BOT_API_BASE_URL = os.getenv("BOT_API_BASE_URL", "").strip().rstrip("/")
+# Telegram's hosted Bot API only allows bot downloads up to 20 MB.
+# Larger files require a separately hosted Local Bot API Server.
+_requested_max_mb = int(os.getenv("MAX_VIDEO_MB", "1024" if BOT_API_BASE_URL else "20"))
+MAX_VIDEO_MB = _requested_max_mb if BOT_API_BASE_URL else min(_requested_max_mb, 20)
+MAX_BYTES = MAX_VIDEO_MB * 1024 * 1024
 TMP = Path(tempfile.gettempdir()) / "video_edit_bot"
 TMP.mkdir(parents=True, exist_ok=True)
 dp = Dispatcher()
@@ -49,7 +56,7 @@ async def start(m: types.Message, state: FSMContext):
     greeting = (
         "🎬 Video Edit Bot\n\n"
         "Assalomu alaykum! Video montaj botiga xush kelibsiz.\n\n"
-        "📹 Videongizni yuboring (20 MB gacha).\n\n"
+        f"📹 Videongizni yuboring ({MAX_VIDEO_MB} MB gacha).\n\n"
         "🛠 Mavjud imkoniyatlar:\n"
         "✂️ Videoni kesish\n"
         "⚡ Tezlikni o‘zgartirish\n"
@@ -197,7 +204,13 @@ async def main():
     if not TOKEN:
         log.error("TELEGRAM_TOKEN yo‘q. Health server ishlaydi, Telegram polling boshlanmaydi.")
         await asyncio.Event().wait()
-    bot=Bot(TOKEN)
+    if BOT_API_BASE_URL:
+        local_api = TelegramAPIServer.from_base(BOT_API_BASE_URL, is_local=True)
+        bot = Bot(TOKEN, session=AiohttpSession(api=local_api))
+        log.info("Local Bot API Server ulandi: %s; limit=%s MB", BOT_API_BASE_URL, MAX_VIDEO_MB)
+    else:
+        bot = Bot(TOKEN)
+        log.warning("Local Bot API Server sozlanmagan; Telegram yuklab olish limiti 20 MB bilan cheklangan.")
     try:
         await bot.delete_webhook(drop_pending_updates=True)
         log.info("Telegram polling boshlandi.")
