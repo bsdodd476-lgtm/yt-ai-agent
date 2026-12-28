@@ -1,4 +1,5 @@
 import asyncio, logging, os, subprocess, tempfile, uuid
+import aiohttp
 from pathlib import Path
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, types
@@ -27,6 +28,7 @@ class Edit(StatesGroup):
     trim = State()
     watermark = State()
     audio = State()
+    voiceover = State()
 
 def keyboard():
     rows = [
@@ -34,7 +36,8 @@ def keyboard():
       [InlineKeyboardButton(text="🐢 0.5x", callback_data="speed_0.5"), InlineKeyboardButton(text="⚡ 1.5x", callback_data="speed_1.5"), InlineKeyboardButton(text="🚀 2x", callback_data="speed_2")],
       [InlineKeyboardButton(text="📱 9:16", callback_data="ratio_9_16"), InlineKeyboardButton(text="🖥 16:9", callback_data="ratio_16_9"), InlineKeyboardButton(text="⬛ 1:1", callback_data="ratio_1_1")],
       [InlineKeyboardButton(text="🎵 MP3", callback_data="mp3"), InlineKeyboardButton(text="🔄 GIF", callback_data="gif")],
-      [InlineKeyboardButton(text="🔇 Ovozsiz", callback_data="mute"), InlineKeyboardButton(text="🔊 Audio almashtirish", callback_data="audio")]
+      [InlineKeyboardButton(text="🔇 Ovozsiz", callback_data="mute"), InlineKeyboardButton(text="🔊 Audio almashtirish", callback_data="audio")],
+      [InlineKeyboardButton(text="🎙 AI ovoz qo‘shish", callback_data="voiceover")]
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -95,6 +98,66 @@ async def video(m: types.Message, state: FSMContext, bot: Bot):
     except Exception as e:
         log.exception("download failed")
         await msg.edit_text("❌ Videoni yuklab bo‘lmadi. Qayta urinib ko‘ring.")
+
+@dp.callback_query(F.data == "voiceover")
+async def choose_voice(c, state):
+    await c.answer()
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="👩 Ayol ovozi — Dilzoda", callback_data="voice_female")],
+        [InlineKeyboardButton(text="👨 Erkak ovozi — Nusrat", callback_data="voice_male")]
+    ])
+    await c.message.answer("Qaysi o‘zbekcha AI ovozini tanlaysiz?", reply_markup=kb)
+
+@dp.callback_query(F.data.in_({"voice_female", "voice_male"}))
+async def set_voice(c, state):
+    await c.answer()
+    voice_id = "dQR1p9Ft6NUixxE7xn1l" if c.data == "voice_female" else "SH7UDtqTNoER2PkENSQ6"
+    await state.set_state(Edit.voiceover)
+    await state.update_data(voice_id=voice_id)
+    await c.message.answer("Ovozga aylantiriladigan matnni yuboring. Men uni videoga qo‘shaman.")
+
+@dp.message(Edit.voiceover, F.text)
+async def do_voiceover(m, state):
+    api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    if not api_key:
+        await m.answer("❌ ElevenLabs hali sozlanmagan. Serverda ELEVENLABS_API_KEY maxfiy kalitini qo‘shish kerak.")
+        return
+    try:
+        src = await current(state)
+        data = await state.get_data()
+        voice_id = data.get("voice_id")
+        if not voice_id:
+            raise RuntimeError("Ovoz tanlanmagan. AI ovoz qo‘shish tugmasini qayta bosing.")
+        text = m.text.strip()
+        if not text or len(text) > 10000:
+            raise ValueError("Matn 1–10 000 belgi oralig‘ida bo‘lishi kerak.")
+        status = await m.answer("🎙 ElevenLabs ovoz yaratmoqda…")
+        audio_path = TMP / f"voice_{uuid.uuid4().hex}.mp3"
+        out = TMP / f"voice_video_{uuid.uuid4().hex}.mp4"
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}?output_format=mp3_44100_128"
+        timeout = aiohttp.ClientTimeout(total=180)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(url, headers={"xi-api-key": api_key, "Content-Type": "application/json", "Accept": "audio/mpeg"}, json={"text": text, "model_id": "eleven_v4", "voice_settings": {"stability": 0.45, "similarity_boost": 0.8}}) as response:
+                if response.status != 200:
+                    detail = (await response.text())[:500]
+                    raise RuntimeError(f"ElevenLabs API ({response.status}): {detail}")
+                audio_path.write_bytes(await response.read())
+        status_text = "🔊 Ovoz videoga birlashtirilmoqda…"
+        await status.edit_text(status_text)
+        if has_audio(src):
+            cmd = ["ffmpeg", "-y", "-i", str(src), "-i", str(audio_path), "-filter_complex", "[0:a]volume=0.18[bg];[1:a]volume=1.0[voice];[bg][voice]amix=inputs=2:duration=shortest:dropout_transition=2[a]", "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", str(out)]
+        else:
+            cmd = ["ffmpeg", "-y", "-i", str(src), "-i", str(audio_path), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", str(out)]
+        await asyncio.to_thread(run, cmd, 300)
+        await send_video(m, out, "✅ ElevenLabs AI ovozi videoga qo‘shildi!")
+        audio_path.unlink(missing_ok=True)
+        out.unlink(missing_ok=True)
+        await status.delete()
+        await state.clear()
+        await state.update_data(video=str(src))
+    except Exception as e:
+        log.exception("ElevenLabs voiceover failed")
+        await m.answer(f"❌ AI ovoz yaratishda xatolik: {str(e)[:500]}")
 
 @dp.callback_query(F.data == "trim")
 async def trim(c, state):
