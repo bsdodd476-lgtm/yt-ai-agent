@@ -28,11 +28,16 @@ inputs, filt, mixl = [], [], []
 def inp(path):
     inputs.extend(['-i', path]); return len(inputs) // 2 - 1
 
-# voices
+# voices: each line normalised to a common loudness (whispered/sad lines a little lower)
+QUIET = {'R4', 'N8', 'A6', 'N9'}
+def lufs(path):
+    r = subprocess.run(['ffmpeg', '-i', path, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    return float([l for l in r.splitlines() if ' I:' in l][-1].split()[1])
 vl = []
 for s in T['shots']:
-    i = inp(os.path.join(work, 'clips', s['id'] + '.wav'))
-    d = int(round(s['ls'] * 1000)); filt.append(f'[{i}:a]aresample=48000,aformat=channel_layouts=mono,adelay={d}:all=1,apad[v{i}]'); vl.append(f'[v{i}]')
+    cp = os.path.join(work, 'clips', s['id'] + '.wav'); i = inp(cp)
+    gain = min(16.0, max(-8.0, (-21.0 if s['id'] in QUIET else -19.0) - lufs(cp)))
+    d = int(round(s['ls'] * 1000)); filt.append(f'[{i}:a]aresample=48000,aformat=channel_layouts=mono,volume={gain:.2f}dB,alimiter=limit=0.89:level=false,adelay={d}:all=1,apad[v{i}]'); vl.append(f'[v{i}]')
 filt.append(f"{''.join(vl)}amix=inputs={len(vl)}:normalize=0,atrim=0:{dur},asplit=2[voice][vkey]")
 
 # music (loop if needed)
