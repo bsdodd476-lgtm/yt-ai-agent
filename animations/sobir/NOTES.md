@@ -13,3 +13,8 @@ ElevenLabs flow 6tVywMOocuaFyysAnSwy
 - User: "Sobir bobo qolsin, ko'rinishi boshqa" → new look: white salla with indigo top + gold pin, long grey beard, scar over left eye, indigo striped chopon with gold trim, red sash; teapot white with blue paxta motif.
 - Render: `node tools/render.js 2 <frames>` (NODE_PATH=$(npm root -g), THREE_DIR=../gumbaz/tools/node_modules/three, server on :8123 from animations/sobir), then `python3 tools/prep.py <work>` + `python3 tools/mix.py <work> <frames> ../sobir_bobo_2.mp4`.
 - Output animations/sobir_bobo_2.mp4: 1080x1920, 24 fps, 38.3 s, −15.7 LUFS. Not posted anywhere (ask user first; no vidIQ credits).
+
+## Keyingi qism (3-qism) talablari — Yusufxon
+- Davomiyligi aniq 45–50 s (oxirgi "KEYINGISI." kartasi bilan birga).
+- Tiniq bo'lsin; kadrlarda xatolik bo'lmasin: qahramon to'silib qolmasin, kamera ichkariga kirib ketmasin, yorug'lik oqarib ketmasin. Har bir kadrni contact-sheet bilan tekshirish.
+- 3-qism ssenariysi hali repoda yo'q (stories/sobir-bobo/3-qism.md).
