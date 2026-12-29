@@ -25,3 +25,9 @@ ElevenLabs flow 6tVywMOocuaFyysAnSwy
 - G3 session RI7BDwtmr1oOCwfvYM2f (47 kr), S3 session V9CVZ3uHSbd2kfU2l5Rp (47 kr) → vo3/G.mp3, vo3/S.mp3.
 - vo3 yuklandi (B 19.4 s, G 4.75 s, S 6.1 s). Musiqa 50 s session ZVmFs5v40GJRNWDtdIV8 (375 kr); sfx: pour FnTE8b8X1a6jQveEJMG3, vortex 3ZQ9esIzKLa9pa4vVPMB, shield ccunpF0XidEesjhYIaAi, lidpop FFCDd8N2irbIS2R7UDjP → sfx/ ga (music3.mp3, pour.mp3, vortex.mp3, shield.mp3, lidpop.mp3).
 - Shot ids c01..c12 (B4 "big" subtitle faqat ep2 uchun). Fayllar: lines3.json → timeline3.js, index3.html, js/main3.js, tools/mix3.py.
+
+## 3-qism natija
+- animations/sobir_bobo_3.mp4 — 1080x1920, 48.0 s, −14.7 LUFS, 12 kadr (c01..c12).
+- Dvigatel: index3.html + js/main3.js + timeline3.js; mix: tools/mix3.py; QA: tools/qa.js (kamera-obyekt ichida tekshiruvi: 0 xato).
+- Render: `PAGE=index3.html RANGE=a:b ... node tools/render.js 3 <frames>` (3 parallel, ~8 daqiqa).
+- Joylanmagan — Yusufxon "Ha" deyishi kerak.
