@@ -18,3 +18,8 @@ ElevenLabs flow 6tVywMOocuaFyysAnSwy
 - Davomiyligi aniq 45–50 s (oxirgi "KEYINGISI." kartasi bilan birga).
 - Tiniq bo'lsin; kadrlarda xatolik bo'lmasin: qahramon to'silib qolmasin, kamera ichkariga kirib ketmasin, yorug'lik oqarib ketmasin. Har bir kadrni contact-sheet bilan tekshirish.
 - 3-qism ssenariysi hali repoda yo'q (stories/sobir-bobo/3-qism.md).
+
+## 3-qism ishlab chiqarish (boshlandi)
+- Ssenariy: stories/sobir-bobo/3-qism.md (o'zim yozdim, user "Ssenariyni o'zing yoz" dedi).
+- Ovoz B3 (Bobo, 8 qator) session bXmaIaeMl4bPV1RksN5P (178 kr) — poll qilib vo3/B.mp3 ga yuklash.
+- Keyin: G3 (Qorovul 2 qator), S3 (Soya 2 qator) — birma-bir.
