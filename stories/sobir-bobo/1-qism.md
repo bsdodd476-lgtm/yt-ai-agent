@@ -1,8 +1,11 @@
 # Sobir bobo — 1-qism: "Choy sovumasin"
 
-Holat: Yusufxon ssenariyni tasdiqlagan va "Qil" degan (2026-12-29). vidIQ kreditlari yetmagani uchun hali yasalmagan.
+Holat: yasaldi (2026-12-29), fayl: animations/sobir_bobo_1.mp4
 Narx: 288 kredit (vidIQ, minimax-h3, 9:16, ~36 s, 9 sahna, o'zbekcha gaplar).
 Joylash: tayyor bo'lgach Yusufxon'ga ko'rsatib, uning "Ha"sidan keyingina YouTube va Instagram (@ai.vi.1, account 17841480876865738, is_ai_generated=true) ga joylanadi.
+
+## Qanday yasaldi
+vidIQ kreditlarisiz, kod bilan: WebGL blokli 3D render (animations/sobir_bobo_1_src/engine.html, full.js), sintez musiqa/SFX (audio.py), o'zbekcha subtitrlar (subs.ass). 1080x1920, 24 fps, 36 s. Ovozli gaplar yo'q: ElevenLabs ovoz fayllarini bu muhitga yuklab bo'lmadi, gaplar subtitrda.
 
 ## Qahramon
 Sobir bobo: oq soqolli, do'ppili, yo'l-yo'l chopon, yelkasida sochiq, qo'lida doim ko'k-oq choynak. Choyxonachi; kuchi choynakda.
