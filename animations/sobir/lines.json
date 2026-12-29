@@ -1,0 +1,23 @@
+{
+ "voices": {"B": "Farruh 9TwIsobDB8LwfbmaVTlt (pitch 0.95)", "S": "Abadjon b63rH61Ny1LpEnqZDAql (pitch 0.74 + echo)", "G": "Abdullox YY4lM0ZOtdbkftmYYnIQ", "W": "Davronbek agoC45V78njTIxYzwmSb (pitch 0.82 + grit)"},
+ "shots": [
+  {"id": "B1", "spk": "B", "src": "B", "s": 0.16, "e": 1.96, "lead": 1.0, "dur": 4.2, "text": "Bugun *choyxona* yopiq, bolam.",
+   "words": [["Bugun", 0.16], ["*choyxona*", 0.56], ["yopiq,", 1.08], ["bolam.", 1.52]]},
+  {"id": "S1", "spk": "S", "src": "S", "s": 0.32, "e": 2.8, "lead": 1.1, "dur": 4.4, "text": "*Sobir*... seni topdim.",
+   "words": [["*Sobir*...", 0.32], ["seni", 1.68], ["topdim.", 2.24]]},
+  {"id": "B2", "spk": "B", "src": "B", "s": 2.88, "e": 4.6, "lead": 0.9, "dur": 3.9, "text": "*O'ttiz* yil yashirindim...",
+   "words": [["*O'ttiz*", 2.88], ["yil", 3.36], ["yashirindim...", 3.6]]},
+  {"id": "G1", "spk": "G", "src": "G", "s": 0.16, "e": 1.84, "lead": 0.55, "dur": 3.3, "text": "Bobo uni *taniydimi*?!",
+   "words": [["Bobo", 0.16], ["uni", 0.56], ["*taniydimi*?!", 0.88]]},
+  {"id": "W1", "spk": "W", "src": "W", "s": 0.16, "e": 2.0, "lead": 2.25, "dur": 4.6, "text": "*Choynakni* ber, chol!",
+   "words": [["*Choynakni*", 0.16], ["ber,", 0.84], ["chol!", 1.36]]},
+  {"id": "B3", "spk": "B", "src": "B", "s": 4.96, "e": 6.888, "lead": 1.45, "dur": 4.2, "text": "Choynakni *hech kimga* bermayman.",
+   "words": [["Choynakni", 4.96], ["*hech*", 5.6], ["*kimga*", 5.8], ["bermayman.", 6.08]]},
+  {"id": "B4", "spk": "B", "src": "B", "s": 6.96, "e": 7.6, "lead": 0.45, "dur": 3.5, "text": "*HUSH!*",
+   "words": [["*HUSH!*", 6.96]]},
+  {"id": "B5", "spk": "B", "src": "B", "s": 7.92, "e": 9.68, "lead": 1.3, "dur": 4.0, "text": "Yo'q... hali *erta*.",
+   "words": [["Yo'q...", 7.92], ["hali", 8.72], ["*erta*.", 9.04]]},
+  {"id": "S2", "spk": "S", "src": "S", "s": 4.512, "e": 6.48, "lead": 0.8, "dur": 4.6, "text": "Choynak *yorildi*, Sobir.",
+   "words": [["Choynak", 4.512], ["*yorildi*,", 4.96], ["Sobir.", 5.68]]}
+ ]
+}
