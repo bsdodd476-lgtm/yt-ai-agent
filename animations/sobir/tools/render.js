@@ -11,7 +11,7 @@ const THREE_DIR = process.env.THREE_DIR;
   page.on('pageerror', (e) => console.log('pageerror:', e.message));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('console:', m.text().slice(0, 300)); });
   await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => { const rel = r.request().url().split('three@0.160.0/')[1]; r.fulfill({ path: path.join(THREE_DIR, rel), contentType: 'application/javascript' }); });
-  await page.goto(`http://127.0.0.1:${process.env.PORT || 8123}/index.html?ep=${ep}`);
+  await page.goto(`http://127.0.0.1:${process.env.PORT || 8123}/${process.env.PAGE || 'index.html'}?ep=${ep}`);
   await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
   const fps = 24, dur = await page.evaluate(() => window.DURATION);
   let list;

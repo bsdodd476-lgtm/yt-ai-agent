@@ -156,22 +156,24 @@ export function makeTeapot(parent) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xd8dde6, map: body, roughness: 0.22, metalness: 0.0, emissive: 0xffc23a, emissiveMap: crack, emissiveIntensity: 0 });
   const prof = [[0.001, 0], [0.13, 0.005], [0.2, 0.06], [0.225, 0.15], [0.205, 0.24], [0.14, 0.3], [0.1, 0.31]].map(([r, y]) => new THREE.Vector2(r, y));
   const bm = mesh(new THREE.LatheGeometry(prof, 48), mat, G, [0, 0, 0]);
-  const lid = mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.03, 32), plastic(0x1f4fb4, { rough: 0.2 }), G, [0, 0.325, 0]);
-  mesh(new THREE.SphereGeometry(0.035, 16, 12), plastic(0xf7f9fc, { rough: 0.2 }), G, [0, 0.355, 0]);
+  const lidG = group(G, [0, 0.325, 0]);
+  mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.03, 32), plastic(0x1f4fb4, { rough: 0.2 }), lidG, [0, 0, 0]);
+  mesh(new THREE.SphereGeometry(0.035, 16, 12), plastic(0xf7f9fc, { rough: 0.2 }), lidG, [0, 0.03, 0]);
   const sp = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.1, 0.19), new THREE.Vector3(0, 0.16, 0.29), new THREE.Vector3(0, 0.26, 0.36), new THREE.Vector3(0, 0.3, 0.4)]);
   const spout = mesh(new THREE.TubeGeometry(sp, 20, 0.032, 12), plastic(0xf7f9fc, { rough: 0.2 }), G);
   const hd = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.25, -0.17), new THREE.Vector3(0, 0.3, -0.3), new THREE.Vector3(0, 0.15, -0.33), new THREE.Vector3(0, 0.06, -0.2)]);
   mesh(new THREE.TubeGeometry(hd, 20, 0.025, 10), plastic(0x1f4fb4, { rough: 0.2 }), G);
   const crackGlow = glow(0xffb020, 0.5, G, [-0.24, 0.16, 0], 0);
-  G.userData = { mat, crack, spoutTip: new THREE.Vector3(0, 0.3, 0.4) };
+  G.userData = { mat, crack, lid: lidG, crackGlow, spoutTip: new THREE.Vector3(0, 0.3, 0.4) };
   G.setCrack = (k) => { // k 0..1 grows the crack; glows
     const g = crack.userData.g, w = 1024, h = 256; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); crackGlow.material.opacity = 0;
     if (k > 0) {
       const r = mulberry32(9), pts = [[w * 0.75, h * 0.08]]; for (let i = 0; i < 9; i++) { const p = pts[pts.length - 1]; pts.push([p[0] + (r() - 0.5) * 70, p[1] + h * 0.095]); }
-      const n = Math.max(1, Math.floor(k * (pts.length - 1)));
-      g.strokeStyle = '#fff'; g.lineWidth = 14; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(...pts[0]); for (let i = 1; i <= n; i++) g.lineTo(...pts[i]); g.stroke();
+      const n = Math.min(pts.length - 1, Math.max(1, Math.floor(k * (pts.length - 1))));
+      const wide = Math.max(0, k - 1); g.strokeStyle = '#fff'; g.lineWidth = 14 + wide * 22; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(...pts[0]); for (let i = 1; i <= n; i++) g.lineTo(...pts[i]); g.stroke();
       g.lineWidth = 7; if (n > 4) { g.beginPath(); g.moveTo(...pts[4]); g.lineTo(pts[4][0] + 46, pts[4][1] + 34); g.stroke(); }
-      crackGlow.material.opacity = Math.min(1, k * 1.5);
+      if (wide > 0) { const r2 = mulberry32(21); g.lineWidth = 6 + wide * 8; for (let b = 0; b < Math.ceil(wide * 5); b++) { const p = pts[1 + Math.floor(r2() * 8)]; g.beginPath(); g.moveTo(...p); g.lineTo(p[0] + (r2() - 0.5) * 140 * wide, p[1] + (r2() - 0.3) * 60); g.stroke(); } }
+      crackGlow.material.opacity = Math.min(1, k * 1.5); crackGlow.scale.setScalar(0.5 + wide * 0.4);
     }
     crack.needsUpdate = true;
   };
@@ -208,7 +210,7 @@ export function buildCast(scene) {
       block(0.9, 0.56, 0.5, sixMat(plastic(0xffffff, { map: skirtFront, rough: 0.55 }), plastic(0xffffff, { map: skirtSide, rough: 0.55 })), j.hips, [0, -0.26, 0], { r: 0.05 });
       block(0.8, 0.8, 0.8, skinB, j.head, [0, 0.4, 0], { r: 0.1 });
       // beard + mustache (grey)
-      const grey = plastic(0xd2d5da, { rough: 0.6 });
+      const grey = plastic(0xd2d5da, { rough: 0.6 }); ch.greyMat = grey;
       ch.beard = block(0.62, 0.5, 0.16, grey, j.head, [0, 0.0, 0.36], { r: 0.07 }); ch.beardY = 0.0;
       block(0.3, 0.2, 0.12, grey, ch.beard, [0, -0.3, 0], { r: 0.05 });
       for (const s of [-1, 1]) block(0.2, 0.08, 0.06, grey, j.head, [s * 0.13, 0.2, 0.42], { r: 0.03, rot: [0, 0, s * -0.3] });
@@ -285,6 +287,9 @@ export function buildCast(scene) {
     w.face.mood = 'angry';
     C.warriors.push(w);
   }
+  C.bobo.setYoung = (y) => { // flashback: black beard, no wrinkles/scar
+    const f = C.bobo.def.face; C.bobo.greyMat.color.set(y ? 0x2a1e18 : 0xd2d5da); f.brow = y ? '#2a1a14' : '#d9dce2'; f.old = !y; f.scar = !y; C.bobo._fk = '';
+  };
   C.all = [C.bobo, C.g1, C.g2, ...C.warriors];
   return C;
 }

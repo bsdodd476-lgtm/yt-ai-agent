@@ -1,0 +1,29 @@
+{
+ "episode": 3, "hold": 1.6,
+ "shots": [
+  {"id": "c01", "spk": "B", "src": "B", "s": 0.24, "e": 2.2, "lead": 1.1, "dur": 3.8, "text": "Sabr qil, eski do'stim.",
+   "words": [["Sabr", 0.24], ["qil,", 0.64], ["eski", 1.2], ["*do'stim*.", 1.52]]},
+  {"id": "c02", "spk": "G", "src": "G", "s": 0.32, "e": 2.8, "lead": 0.7, "dur": 3.8, "text": "Bobo... o'sha ko'zlar kim edi?",
+   "words": [["Bobo...", 0.32], ["o'sha", 1.2], ["*ko'zlar*", 1.6], ["kim", 2.16], ["edi?", 2.48]]},
+  {"id": "c03", "spk": "B", "src": "B", "s": 2.56, "e": 5.88, "lead": 0.45, "dur": 4.2, "text": "O'ttiz yil oldin... men uni qamaganman.",
+   "words": [["*O'ttiz*", 2.56], ["*yil*", 2.96], ["oldin...", 3.24], ["men", 4.56], ["uni", 4.84], ["*qamaganman*.", 5.0]]},
+  {"id": "c04", "spk": "B", "src": "B", "s": 6.16, "e": 9.24, "lead": 0.8, "dur": 4.6, "text": "Shu choynakka. Choy — muhr edi.",
+   "words": [["Shu", 6.16], ["choynakka.", 6.4], ["Choy", 7.68], ["—", 8.32], ["*muhr*", 8.4], ["edi.", 8.72]]},
+  {"id": "c05", "spk": "S", "src": "S", "s": 0.24, "e": 2.52, "lead": 1.0, "dur": 4.0, "text": "Muhr yorildi, Sobir...",
+   "words": [["*Muhr*", 0.24], ["*yorildi*,", 0.8], ["Sobir...", 1.76]]},
+  {"id": "c06", "spk": "G", "src": "G", "s": 3.04, "e": 4.72, "lead": 1.3, "dur": 3.6, "text": "Osmondan qo'l tushyapti!",
+   "words": [["Osmondan", 3.04], ["*qo'l*", 3.56], ["tushyapti!", 3.8]]},
+  {"id": "c07", "spk": "B", "src": "B", "s": 9.512, "e": 11.56, "lead": 0.8, "dur": 3.6, "text": "Qochmaymiz. Choy damlaymiz.",
+   "words": [["Qochmaymiz.", 9.512], ["*Choy*", 10.56], ["*damlaymiz*.", 10.84]]},
+  {"id": "c08", "spk": "B", "src": "B", "s": 11.824, "e": 12.92, "lead": 0.6, "dur": 3.4, "text": "Qaynoq bo'lsin...",
+   "words": [["*Qaynoq*", 11.824], ["bo'lsin...", 12.24]]},
+  {"id": "c09", "spk": "B", "src": "B", "s": 13.2, "e": 15.12, "lead": 0.45, "dur": 3.8, "text": "Bu ko'cha — mening ko'cham!",
+   "words": [["Bu", 13.2], ["ko'cha", 13.36], ["—", 14.08], ["*mening*", 14.24], ["*ko'cham*!", 14.48]]},
+  {"id": "c10", "spk": "B", "src": "B", "s": 15.36, "e": 17.4, "lead": 0.8, "dur": 3.6, "text": "Bir piyola... yetmaydi.",
+   "words": [["Bir", 15.36], ["*piyola*...", 15.6], ["yetmaydi.", 16.56]]},
+  {"id": "c11", "spk": "S", "src": "S", "s": 2.72, "e": 6.16, "lead": 0.3, "dur": 4.0, "text": "Choy sovuyapti, chol.",
+   "words": [["Choy", 4.24], ["*sovuyapti*,", 4.64], ["chol.", 5.52]]},
+  {"id": "c12", "spk": "B", "src": "B", "s": 17.68, "e": 19.44, "lead": 1.75, "dur": 4.0, "text": "Sen... uyg'ondingmi?",
+   "words": [["Sen...", 17.68], ["*uyg'ondingmi*?", 18.4]]}
+ ]
+}

@@ -6,7 +6,7 @@ export function subtitle(shot, t) {
   const words = shot.words.filter((w) => w.t <= t + 0.04);
   if (!words.length) return;
   const fade = 1 - sstep(shot.le + 0.2, shot.le + 0.45, t);
-  const big = shot.id === 'B4';
+  const big = shot.big || shot.id === 'B4';
   g.save(); g.globalAlpha = fade; g.textBaseline = 'middle'; g.lineJoin = 'round';
   const fs = big ? 150 : 84; g.font = big ? `${fs}px "Bangers"` : `800 ${fs}px "Baloo 2"`;
   // lay out in lines of max width
@@ -29,25 +29,25 @@ export function subtitle(shot, t) {
   g.restore();
 }
 
-export function titleCard(t) {
+export function titleCard(t, sub = "2-qism · Uch ko'z") {
   const a = sstep(0.2, 0.6, t) * (1 - sstep(2.8, 3.4, t)); if (a <= 0) return;
   g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   const k = easeOutBack(clamp((t - 0.2) / 0.6)); g.translate(W / 2, 250); g.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
   g.font = '120px "Bangers"'; g.lineWidth = 24; g.strokeStyle = '#120a06'; g.strokeText('SOBIR BOBO', 0, 0);
   const gr = g.createLinearGradient(0, -60, 0, 60); gr.addColorStop(0, '#fff3c0'); gr.addColorStop(0.5, '#ffc23a'); gr.addColorStop(1, '#c07010');
   g.fillStyle = gr; g.fillText('SOBIR BOBO', 0, 0);
-  g.font = '800 60px "Baloo 2"'; g.lineWidth = 12; g.strokeText("2-qism · Uch ko'z", 0, 100); g.fillStyle = '#ffffff'; g.fillText("2-qism · Uch ko'z", 0, 100);
+  g.font = '800 60px "Baloo 2"'; g.lineWidth = 12; g.strokeText(sub, 0, 100); g.fillStyle = '#ffffff'; g.fillText(sub, 0, 100);
   g.restore();
 }
 
-export function nextCard(t, t0) {
+export function nextCard(t, t0, sub = '3-qism tez orada!') {
   const a = sstep(t0, t0 + 0.25, t); if (a <= 0) return;
   g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   const k = easeOutBack(clamp((t - t0) / 0.45)); g.translate(W / 2, 880); g.scale(0.4 + 0.6 * k, 0.4 + 0.6 * k); g.rotate(-0.04);
   g.font = '230px "Bangers"'; g.lineWidth = 40; g.strokeStyle = '#0a0410'; g.strokeText('KEYINGISI.', 0, 0);
   const gr = g.createLinearGradient(0, -110, 0, 110); gr.addColorStop(0, '#ffe6a0'); gr.addColorStop(0.5, '#ff4a2a'); gr.addColorStop(1, '#a00a0a');
   g.fillStyle = gr; g.fillText('KEYINGISI.', 0, 0); g.lineWidth = 5; g.strokeStyle = '#ffd23a'; g.strokeText('KEYINGISI.', 0, 0);
-  g.font = '800 62px "Baloo 2"'; g.lineWidth = 12; g.strokeStyle = '#0a0410'; g.strokeText('3-qism tez orada!', 0, 190); g.fillStyle = '#ffffff'; g.fillText('3-qism tez orada!', 0, 190);
+  g.font = '800 62px "Baloo 2"'; g.lineWidth = 12; g.strokeStyle = '#0a0410'; g.strokeText(sub, 0, 190); g.fillStyle = '#ffffff'; g.fillText(sub, 0, 190);
   g.restore();
 }
 
