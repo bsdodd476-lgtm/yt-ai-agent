@@ -37,14 +37,14 @@ filt.append(f"{''.join(vl)}amix=inputs={len(vl)}:normalize=0,atrim=0:{dur},aspli
 
 # music (loop if needed)
 mi = inp(os.path.join(SFX, 'music.mp3'))
-filt.append(f'[{mi}:a]aresample=48000,aloop=loop=-1:size=2880000,atrim=0:{dur},volume=0.30,afade=t=in:d=1.2,afade=t=out:st={dur-2.6}:d=2.6,aformat=channel_layouts=stereo[mus]')
-filt.append('[mus][vkey]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=400:makeup=1[musd]')
+filt.append(f'[{mi}:a]aresample=48000,aloop=loop=-1:size=2880000,atrim=0:{dur},volume=0.10,afade=t=in:d=1.2,afade=t=out:st={dur-2.6}:d=2.6,aformat=channel_layouts=stereo[mus]')
+filt.append('[mus][vkey]sidechaincompress=threshold=0.015:ratio=10:attack=15:release=500:makeup=1[musd]')
 
 # ambience per shot
 amb = []
 for s in T['shots']:
     st = SETS[ep].get(s['id'], default_set)
-    f, vol = {'roof': ('wind', 0.35), 'street': ('wind', 0.2), 'shop': ('kiln', 0.32)}[st]
+    f, vol = {'roof': ('wind', 0.2), 'street': ('wind', 0.12), 'shop': ('kiln', 0.18)}[st]
     if ep == '4' and s['id'] == 'N8': vol = 0.18
     t0, t1 = s['t0'], (s['t1'] if s is not T['shots'][-1] else dur)
     i = inp(os.path.join(SFX, f + '.mp3'))
