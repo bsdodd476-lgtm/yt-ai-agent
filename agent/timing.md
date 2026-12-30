@@ -21,3 +21,9 @@ Yangilandi 2026-12-30 12:30 ishida (Windsor, 7 kun). Kechki 3 ta post (18:23, 19
 - 17:00 — sinov sloti (2026-12-30, Sobir bobo Yangi yil 1-qism).
 
 Har bir slotda kamida 3 ta post bo'lgach, xulosani o'z raqamlariga qarab yangilash kerak.
+
+## YouTube yuklash limiti (2026-12-30 17:00 ishida aniqlandi)
+- vidIQ orqali YouTube'ga kuniga faqat 3 ta video yuklanadi (bepul reja). Kun Tinch okeani vaqti bilan: har kuni 13:00 Toshkentda qayta ochiladi.
+- Barcha vazifalar (Ko'k Gumbaz, 12 soatlik, trend agent) shu 3 tani bo'lishadi. Draft publishAt bilan rejalashtirilsa ham, yuklash publish chaqirilgan kunga hisoblanadi.
+- Reja: 13:00 dan keyingi ishda (14:00) tasdiqlangan qismlarni publishAt = o'z sloti bilan oldindan rejalashtirish; 07:00–12:30 YouTube'ga 13:00 gacha limit qolmagan bo'lishi mumkin.
+- Yechim varianti: YouTube'ni Windsor'ga ulash (youtube_upload_video) yoki vidIQ pullik rejasi (limit yo'q).

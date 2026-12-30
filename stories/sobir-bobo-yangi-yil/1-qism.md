@@ -1,6 +1,6 @@
 # Sobir bobo: Yangi yil kechasi — 1-qism "Archa o'chdi"
 
-Holat: yasaldi (2026-12-30), fayl: animations/sobir_bobo_yangi_yil_1.mp4
+Holat: joylandi 2026-12-30 17:00 — IG https://www.instagram.com/reel/DhknbzWq4M7/ (Story + izoh bilan); YouTube 31-dek 13:00 dan keyin (vidIQ limiti). Fayl: animations/sobir_bobo_yangi_yil_1.mp4
 Manba: animations/sobir_bobo_yangi_yil_1_src/ (engine.html = _head.html + scenes.js + _tail.html; full.js render; audio.py musiqa/SFX; subs.ass subtitr).
 Format: 9:16, 1080x1920, 24 fps, 36 s. Blokli 3D (kod bilan, WebGL), o'zbekcha subtitr, sintez musiqa va effektlar. Ovozli versiya: ElevenLabs flow 3eSgS90SxWyP1hoBMe5A, node KMFr2gZRcmyjRgXJvQJf (sobir_bobo_yangi_yil_1_ovozli.mp4). Ovozlar: bobo — Pahlavon Mirzayev, qorovul — Abdullox, soya — Abadjon (past ton + aks-sado). Repodagi mp4 — ovozsiz asl nusxa.
 vidIQ krediti sarflanmadi.
