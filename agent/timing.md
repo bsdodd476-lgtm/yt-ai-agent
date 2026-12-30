@@ -27,3 +27,13 @@ Har bir slotda kamida 3 ta post bo'lgach, xulosani o'z raqamlariga qarab yangila
 - Barcha vazifalar (Ko'k Gumbaz, 12 soatlik, trend agent) shu 3 tani bo'lishadi. Draft publishAt bilan rejalashtirilsa ham, yuklash publish chaqirilgan kunga hisoblanadi.
 - Reja: 13:00 dan keyingi ishda (14:00) tasdiqlangan qismlarni publishAt = o'z sloti bilan oldindan rejalashtirish; 07:00–12:30 YouTube'ga 13:00 gacha limit qolmagan bo'lishi mumkin.
 - Yechim varianti: YouTube'ni Windsor'ga ulash (youtube_upload_video) yoki vidIQ pullik rejasi (limit yo'q).
+
+## Tezkor qayd — 2026-12-31 00:10 (Windsor, ko'rishlar shu paytgacha, 24 soat to'lmagan)
+| Post | Joylangan (Toshkent) | Ko'rish |
+|---|---|---|
+| Bilimvoy: Nega Yangi yil 1-yanvarda | 30-dek 13:01 | 164 |
+| Sobir bobo 2-qism (trend agent) | 30-dek 14:01 | 1382 |
+| Sobir bobo 2-qism (boshqa vazifa) | 30-dek 15:57 | 721 |
+| Sobir bobo Yangi yil 1-qism | 30-dek 17:08 | 164 |
+| Raketa (boshqa vazifa) | 30-dek 23:43 | 7 |
+07:00 ishi 24 soatlik raqamlar bilan jadvalni to'liq yangilasin.
