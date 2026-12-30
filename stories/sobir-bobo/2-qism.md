@@ -1,6 +1,6 @@
 # Sobir bobo — 2-qism: "Uch ko'z"
 
-Holat: yasaldi (2026-12-30), fayl: animations/sobir_bobo_2.mp4 (ovozsiz, o'zbekcha subtitr; ovoz fayllarini bu muhitga yuklab bo'lmadi)
+Holat: yasaldi (2026-12-30), fayl: animations/sobir_bobo_2.mp4 (subtitrli). Ovozli versiya: ElevenLabs flow BSUKJCampoMq9RHYuxRD, node Fw64AXVtHEwSvwEoDNaQ (sobir_bobo_2_ovozli.mp4). Ovozlar: bobo — Pahlavon Mirzayev (BvU4zSojYIQElGEUzxTw), qorovul — Abdullox (YY4lM0ZOtdbkftmYYnIQ), jangchi — Davronbek (agoC45V78njTIxYzwmSb), soya — Abadjon (b63rH61Ny1LpEnqZDAql, past tonda + aks-sado).
 Uslub va qahramonlar 1-qism bilan bir xil (stories/sobir-bobo/1-qism.md, ilhom/blokli-anime-qilichboz.mp4).
 Format: 9:16, ~36 soniya, blokli 3D, o'zbekcha ovoz va subtitr. Joylashdan oldin Yusufxon'dan so'raladi.
 
