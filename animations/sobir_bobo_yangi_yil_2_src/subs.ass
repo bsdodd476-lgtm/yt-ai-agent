@@ -1,0 +1,29 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sub,Montserrat,74,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,0,0,1,6,3,2,90,90,560,1
+Style: Red,Montserrat,74,&H004A4AFF,&H00FFFFFF,&H00000000,&H96000000,1,1,0,0,100,100,0,0,1,6,3,2,90,90,560,1
+Style: Next,Anton,170,&H001A1AFF,&H00FFFFFF,&H00000000,&H96000000,0,0,0,0,100,100,6,0,1,8,0,5,60,60,0,1
+Style: Tag,Montserrat,44,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,3,0,1,4,2,8,60,60,330,1
+Style: Save,Montserrat,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,2,0,1,4,2,2,60,60,260,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.20,Tag,,0,0,0,,{\fad(0,400)}SOBIR BOBO {\c&H2AD8FF&}·{\c&HFFFFFF&} YANGI YIL · 2-QISM
+Dialogue: 0,0:00:00.45,0:00:03.00,Sub,,0,0,0,,{\fad(80,120)\fscx92\fscy92\t(0,120,\fscx100\fscy100)}Qor... {\c&H4A4AFF&}qizil{\c&HFFFFFF&} yog'yapti!
+Dialogue: 0,0:00:04.40,0:00:07.50,Sub,,0,0,0,,{\fad(80,120)\fscx92\fscy92\t(0,120,\fscx100\fscy100)}Hamma {\c&H2AD8FF&}uxlab qoldi{\c&HFFFFFF&}... uyg'onmayapti!
+Dialogue: 0,0:00:08.60,0:00:11.60,Red,,0,0,0,,{\fad(120,160)\blur1}Yangi yilning birinchi tongi... {\c&H1A1AFF&}meniki.
+Dialogue: 0,0:00:12.50,0:00:15.60,Sub,,0,0,0,,{\fad(80,120)\fscx92\fscy92\t(0,120,\fscx100\fscy100)}Bobo, yordam bering! Faqat siz {\c&H2AD8FF&}uyg'oqsiz!
+Dialogue: 0,0:00:17.60,0:00:19.80,Sub,,0,0,0,,{\fad(120,160)}Bu qor emas... bu {\c&H2AD8FF&}uyqu.
+Dialogue: 0,0:00:20.50,0:00:23.50,Sub,,0,0,0,,{\fad(120,160)}Uyqudan faqat {\c&H2AD8FF&}issiq choy{\c&HFFFFFF&} uyg'otadi.
+Dialogue: 0,0:00:26.40,0:00:27.90,Sub,,0,0,0,,{\fad(80,120)\fscx92\fscy92\t(0,120,\fscx100\fscy100)}Bittasi {\c&H2AD8FF&}uyg'ondi!
+Dialogue: 0,0:00:29.00,0:00:31.70,Red,,0,0,0,,{\fad(120,160)\blur1}Choynaging ham {\c&H1A1AFF&}uxlaydi{\c&H4A4AFF&}, Sobir...
+Dialogue: 0,0:00:32.50,0:00:34.40,Sub,,0,0,0,,{\fad(80,80)}Choynak... {\c&H4A4AFF&}sovuyapti.
+Dialogue: 1,0:00:34.80,0:00:36.00,Next,,0,0,0,,{\pos(540,1340)\fad(60,0)\fscx130\fscy130\blur2\t(0,180,\fscx100\fscy100\blur0)\3c&H000000&}KEYINGISI.
+Dialogue: 0,0:00:34.80,0:00:36.00,Next,,0,0,0,,{\pos(540,1340)\fad(60,0)\fscx130\fscy130\blur18\bord18\3c&H0010D0&\1a&HFF&\t(0,180,\fscx100\fscy100)}KEYINGISI.
+Dialogue: 0,0:00:34.80,0:00:36.00,Save,,0,0,0,,{\fad(100,0)}3-qismni o'tkazib yubormang — saqlab qo'ying
