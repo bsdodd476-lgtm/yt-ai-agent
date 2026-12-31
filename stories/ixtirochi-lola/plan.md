@@ -13,11 +13,11 @@ G'oya: har qismda mahallada bitta muammo chiqadi, Lola va robot uni HAQIQIY ilmi
 Blokli 3D (Sobir bobo seriyasi bilan bir xil dvigatel), qishki Toshkent mahallasi: paxsa devorlar, tut daraxti, darvozalar, simyog'och, qor. Iliq sariq chiroq va sovuq ko'k tun.
 
 ## Ovozlar (ElevenLabs, har qismda bir xil)
-- Lola — (1-qismda tanlanadi va shu yerga yoziladi)
-- Chaqmoq — (1-qismda tanlanadi va shu yerga yoziladi)
+- Lola — Guli Znb7CeSYbTJwksl1vVJz (eleven_v4)
+- Chaqmoq — Sodiqjon CBeZJ4EnTnrJmhtlMCNC + robot effekti (asetrate 0,93, flanger, acrusher, 15 ms aks-sado, highpass 180) — tafsilot 1-qism.md'da
 
 ## Qismlar
-1. "Chaqmoq uyg'ondi" — 1-yanvar kechasi mahallada svet o'chadi; Lola samovar va televizordan robot yig'adi; robot birinchi so'zi bilan butun mahallaning chirog'ini yoqadi... lekin ekranida g'alati xarita chiqadi.
+1. "Chaqmoq uyg'ondi" (yasaldi 2026-12-31) — 1-yanvar kechasi mahallada svet o'chadi; Lola samovar va televizordan robot yig'adi; robot birinchi so'zi bilan butun mahallaning chirog'ini yoqadi... lekin ekranida g'alati xarita chiqadi.
 2. "Yorilgan quvur" — sovuqda suv quvurlari nega yoriladi (muzlaganda suv kengayadi, ~9%); Lola va Chaqmoq qo'shnining quvurini qutqaradi.
 3. "Qor odam nega erimaydi?" — qor issiqlikni yomon o'tkazadi; tog'a Botir bilan bahs.
 4. "Xaritadagi nuqta" — Chaqmoq ekranidagi xarita ularni eski rasadxona tomon olib boradi (keyingi mavsumga ilmoq).
