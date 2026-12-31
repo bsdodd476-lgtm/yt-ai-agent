@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xumcha 3-qism — Boyning loyi</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #out {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(100vw, calc(100vh * 9 / 16)); height: min(100vh, calc(100vw * 16 / 9));
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./node_modules/three/build/three.module.js",
+  "three/addons/": "./node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="out" width="1080" height="1920"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ───────────────────────────── format ─────────────────────────────
+const W = 1080, H = 1920, FPS = 24, DURATION = 32.5, BPM = 120, BEAT = 60 / BPM;
+const CUTS = [0, 3.6, 7.2, 10.7, 14.2, 17.9, 21.6, 25.5, 29.4, 32.5];
+const LINES = [
+  ['RICH',        "Yuzta xumchaning hammasini olaman!",            0.45, 3.2],
+  ['BOY',         "Sotilmaydi! Ular ichida oltin yo'q.",            3.95, 6.9],
+  ['RICH',        "Bobong aytdi — omborda yuztasi bor!",            7.5, 10.4],
+  ['GRANDFATHER', "Bor. Lekin pulga emas — mehnatga beraman.",      10.95, 14.0],
+  ['BOY',         "Mana, loy. Bittasini o'zingiz yasang!",          14.45, 17.6],
+  ['RICH',        "Bo'lmayapti! Qo'lim loy bo'ldi!",                18.4, 21.3],
+  ['GRANDFATHER', "Qiyin-a? Shuning uchun u — oltin.",              21.9, 25.2],
+  ['RICH',        "Mayli... Yangi yilda men ham mehnat qilaman!",   25.85, 29.1],
+];
+const NOTE_TEXT = ['Haqiqiy oltin —', 'mehnat'];
+// fireworks: [time, x, y, colour]
+const BURSTS = [[21.75, -2.2, 10.5, '#ffd34d'], [23.3, 2.0, 11.5, '#ff5a7a'], [24.6, -0.5, 12.2, '#7ad7ff'], [25.7, 1.6, 10.8, '#ffd34d'],
+  [26.8, -1.8, 11.8, '#9cff7a'], [27.9, 0.4, 12.5, '#ff8a3d'], [29.1, -1.0, 11.0, '#ff5a7a'], [29.8, 1.9, 12.4, '#ffd34d'],
+  [30.5, -2.1, 12.8, '#7ad7ff'], [31.2, 0.3, 11.6, '#ffffff']];
+
+// ───────────────────────────── utils ─────────────────────────────
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rngFor = (seed) => mulberry32(seed * 2654435761 >>> 0);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const sstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+const easeInOut = (k) => (k = clamp(k), k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const easeIn = (k) => (k = clamp(k), k * k * k);
+const easeOutBack = (k) => { k = clamp(k); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const vlerp = (a, b, k) => a.clone().lerp(b, k);
+const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+const hex = (h) => new THREE.Color(h);
+
+// ───────────────────────────── renderer ─────────────────────────────
+const out = document.getElementById('out');
+const ctx2d = out.getContext('2d');
+const glCanvas = document.createElement('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, W / H, 0.05, 60);
+
+// ───────────────────────────── textures ─────────────────────────────
+function canvasTex(w, h, draw, { repeat = [1, 1], srgb = true } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat[0], repeat[1]);
+  t.anisotropy = 8;
+  return t;
+}
+function shade(hexStr, k) {
+  const c = hex(hexStr); c.offsetHSL(0, 0, k); return '#' + c.getHexString();
+}
+
+// clay fingerprint bump (shared)
+const clayBump = canvasTex(256, 256, (g, w, h) => {
+  const r = rngFor(7); const img = g.createImageData(w, h);
+  const base = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) base[i] = r();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+      s += base[((y + dy + h) % h) * w + ((x + dx + w) % w)];
+    const v = 110 + (s / 9) * 60 + 12 * Math.sin((x + y * 0.3) * 0.21);
+    const i = (y * w + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}, { srgb: false, repeat: [3, 3] });
+
+const tileTex = canvasTex(1024, 1024, (g, w, h) => {
+  const r = rngFor(11); const n = 4, s = w / n;
+  g.fillStyle = '#7d4126'; g.fillRect(0, 0, w, h);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = (r() - 0.5) * 0.07;
+    const grd = g.createRadialGradient(i * s + s * 0.45, j * s + s * 0.45, s * 0.1, i * s + s / 2, j * s + s / 2, s * 0.75);
+    grd.addColorStop(0, shade('#B5653A', k + 0.02)); grd.addColorStop(1, shade('#B5653A', k - 0.04));
+    g.fillStyle = grd; g.fillRect(i * s + 7, j * s + 7, s - 14, s - 14);
+    for (let q = 0; q < 140; q++) {
+      g.fillStyle = `rgba(${r() < 0.5 ? '60,25,10' : '235,170,120'},${0.05 + r() * 0.08})`;
+      g.beginPath(); g.arc(i * s + 10 + r() * (s - 20), j * s + 10 + r() * (s - 20), 1 + r() * 3, 0, 7); g.fill();
+    }
+  }
+}, { repeat: [10, 10] });
+
+function star8(g, cx, cy, R, fill, stroke, lw) {
+  g.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8 - Math.PI / 2, rr = i % 2 ? R * 0.62 : R;
+    const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.closePath(); g.fillStyle = fill; g.fill();
+  if (stroke) { g.lineWidth = lw; g.strokeStyle = stroke; g.stroke(); }
+}
+const mosaicTex = canvasTex(512, 512, (g, w) => {
+  g.fillStyle = '#1F6FB2'; g.fillRect(0, 0, w, w);
+  // fine tessera grid
+  g.strokeStyle = 'rgba(10,40,80,0.35)'; g.lineWidth = 2;
+  for (let i = 0; i <= w; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, w); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+  const pts = [[0, 0], [w, 0], [0, w], [w, w], [w / 2, w / 2]];
+  for (const [x, y] of pts) { star8(g, x, y, w * 0.3, '#2BA6C9', '#ffffff', 10); star8(g, x, y, w * 0.13, '#ffffff'); star8(g, x, y, w * 0.07, '#1F6FB2'); }
+  for (const [x, y] of [[w / 2, 0], [0, w / 2], [w, w / 2], [w / 2, w]]) {
+    g.save(); g.translate(x, y); g.rotate(Math.PI / 4);
+    g.fillStyle = '#ffffff'; g.fillRect(-w * 0.08, -w * 0.08, w * 0.16, w * 0.16);
+    g.fillStyle = '#2BA6C9'; g.fillRect(-w * 0.05, -w * 0.05, w * 0.1, w * 0.1);
+    g.restore();
+  }
+}, { repeat: [2, 2] });
+
+const plasterTex = canvasTex(256, 256, (g, w, h) => {
+  const r = rngFor(5); g.fillStyle = '#E9DCC0'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(120,90,50,${r() * 0.06})`; g.fillRect(r() * w, r() * h, 2 + r() * 6, 2 + r() * 6); }
+}, { repeat: [2, 2] });
+
+const jarTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#1E5FA8'; g.fillRect(0, 0, w, h);
+  // canvas y=0 is texture v=1 (flipY); band at v 0.36-0.50  => canvas y 256-327
+  const y0 = h * (1 - 0.50), y1 = h * (1 - 0.36);
+  g.fillStyle = '#ffffff'; g.fillRect(0, y0, w, 6); g.fillRect(0, y1 - 6, w, 6);
+  g.lineWidth = 9; g.strokeStyle = '#ffffff'; g.lineJoin = 'miter'; g.beginPath();
+  const teeth = 12, amp = (y1 - y0 - 24) / 2, mid = (y0 + y1) / 2;
+  for (let i = 0; i <= teeth * 2; i++) { const x = i * w / (teeth * 2); const y = mid + (i % 2 ? -amp : amp); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+  const r = rngFor(3);
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.05})`; g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 4, 0, 7); g.fill(); }
+});
+
+const robeTex = canvasTex(512, 64, (g, w, h) => {
+  const n = 10, s = w / n;
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = '#2E7D4F'; g.fillRect(i * s, 0, s * 0.62, h);
+    g.fillStyle = '#D9C25A'; g.fillRect(i * s + s * 0.62, 0, s * 0.38, h);
+    g.fillStyle = 'rgba(20,40,25,0.55)'; g.fillRect(i * s + s * 0.6, 0, 3, h); g.fillRect(i * s + s - 3, 0, 3, h);
+  }
+});
+
+const noteTexFront = () => canvasTex(512, 340, (g, w, h) => {
+  g.fillStyle = '#F4EFE2'; g.fillRect(0, 0, w, h);
+  const grd = g.createLinearGradient(0, 0, w, 0);
+  grd.addColorStop(0.44, 'rgba(0,0,0,0)'); grd.addColorStop(0.5, 'rgba(120,100,70,0.22)'); grd.addColorStop(0.56, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(140,120,90,0.25)'; g.lineWidth = 3; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = '#1b2a4a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 74px "Caveat"';
+  g.fillText(NOTE_TEXT[0], w / 2, h * 0.36);
+  g.font = '700 96px "Caveat"';
+  g.fillText(NOTE_TEXT[1], w / 2, h * 0.68);
+}, { repeat: [1, 1] });
+
+const noteTexBack = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#EDE6D4'; g.fillRect(0, 0, w, h); });
+
+const banknoteTex = canvasTex(256, 120, (g, w, h) => {
+  g.fillStyle = '#6FA77A'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#3F7A4D'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+  g.lineWidth = 2; g.strokeRect(16, 16, w - 32, h - 32);
+  g.fillStyle = '#9fcba6'; g.beginPath(); g.ellipse(w / 2, h / 2, 34, 36, 0, 0, 7); g.fill();
+  g.strokeStyle = '#3F7A4D'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#2f5e3b'; g.font = 'bold 26px sans-serif'; g.textBaseline = 'middle';
+  g.fillText('1000', 24, 34); g.fillText('1000', w - 84, h - 32);
+});
+
+const skyTex = canvasTex(540, 960, (g, w, h) => {
+  const grd = g.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, '#040a1c'); grd.addColorStop(0.5, '#0A192F'); grd.addColorStop(0.82, '#1c2a4e'); grd.addColorStop(1, '#3b3150');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  const r = rngFor(77);
+  for (let i = 0; i < 320; i++) { const s = r() < 0.12 ? 2 : 1; g.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.65})`; g.fillRect(r() * w, r() * h * 0.75, s, s); }
+});
+skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping;
+scene.background = skyTex;
+
+const blobTex = canvasTex(128, 128, (g, w) => {
+  const grd = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  grd.addColorStop(0, 'rgba(0,0,0,0.85)'); grd.addColorStop(0.5, 'rgba(0,0,0,0.45)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, w, w);
+}, { srgb: false });
+blobTex.wrapS = blobTex.wrapT = THREE.ClampToEdgeWrapping;
+
+// ───────────────────────────── materials & primitives ─────────────────────────────
+const matCache = new Map();
+function M(color, o = {}) {
+  const key = color + JSON.stringify(o);
+  if (!matCache.has(key)) {
+    matCache.set(key, new THREE.MeshStandardMaterial({
+      color, roughness: 0.6, metalness: 0, bumpMap: clayBump, bumpScale: 0.35, ...o,
+    }));
+  }
+  return matCache.get(key);
+}
+const SG = new THREE.SphereGeometry(1, 40, 28);
+const capCache = new Map();
+function capsuleGeo(r, len) {
+  const k = r + ':' + len;
+  if (!capCache.has(k)) capCache.set(k, new THREE.CapsuleGeometry(r, len, 10, 20));
+  return capCache.get(k);
+}
+function mesh(geo, mat, parent, pos = [0, 0, 0], { scale, rot, cast = true } = {}) {
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = cast; m.receiveShadow = true;
+  m.position.set(...pos);
+  if (scale) m.scale.set(...scale);
+  if (rot) m.rotation.set(...rot);
+  parent.add(m); return m;
+}
+const sphere = (r, mat, parent, pos, s = [1, 1, 1], o = {}) => mesh(SG, mat, parent, pos, { scale: [r * s[0], r * s[1], r * s[2]], ...o });
+const capsule = (r, len, mat, parent, pos, rot) => mesh(capsuleGeo(r, len), mat, parent, pos, { rot });
+const group = (parent, pos = [0, 0, 0]) => { const g = new THREE.Group(); g.position.set(...pos); parent.add(g); return g; };
+const DOWN = V(0, -1, 0);
+
+// surface-attached flat feature (freckle, cheek disc)
+function onSurface(parent, center, r, dir, size, mat, flat = 0.25) {
+  const d = dir.clone().normalize();
+  const m = sphere(size, mat, parent, center.clone().addScaledVector(d, r * 0.985).toArray(), [1, 1, flat], { cast: false });
+  m.lookAt(m.position.clone().add(d)); // local +z outward (parent has no rotation at build time)
+  return m;
+}
+
+// ───────────────────────────── lights ─────────────────────────────
+const hemi = new THREE.HemisphereLight(0x8a9fd0, 0x6a3a22, 0.9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffb878, 3.0);
+sun.position.set(-3.6, 3.4, 3.2); sun.target.position.set(0, 0.6, -0.6);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 14 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025;
+scene.add(sun, sun.target);
+const rimA = new THREE.DirectionalLight(0xa8c0ff, 1.9); rimA.position.set(2.8, 2.6, -4); scene.add(rimA);
+const rimB = new THREE.DirectionalLight(0xffc890, 0.8); rimB.position.set(-3.2, 2.4, -3.6); scene.add(rimB);
+const faceFill = new THREE.PointLight(0xfff1e0, 0.0, 4, 2); scene.add(faceFill);
+const fwLight = new THREE.PointLight(0xffffff, 0, 40, 1.0); fwLight.position.set(0, 7, -4); scene.add(fwLight);
+const BASE = { hemi: 0.9, sun: 3.0 };
+
+// ───────────────────────────── set: Bukhara courtyard ─────────────────────────────
+const floor = mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.6, bumpMap: clayBump, bumpScale: 0.2 }), scene, [0, 0, 0], { rot: [-Math.PI / 2, 0, 0], cast: false });
+
+const WALL_Z = -2.55, WALL_D = 0.3;
+const NICHE = { cx: -1.3, w: 0.92, y0: 0.88, yS: 2.0 };
+{
+  const s = new THREE.Shape();
+  s.moveTo(-5, 0); s.lineTo(5, 0); s.lineTo(5, 3.3); s.lineTo(-5, 3.3); s.lineTo(-5, 0);
+  const hole = new THREE.Path();
+  const x0 = NICHE.cx - NICHE.w / 2, x1 = NICHE.cx + NICHE.w / 2, rr = NICHE.w / 2;
+  hole.moveTo(x0, NICHE.y0); hole.lineTo(x0, NICHE.yS); hole.absarc(NICHE.cx, NICHE.yS, rr, Math.PI, 0, true); hole.lineTo(x1, NICHE.y0); hole.lineTo(x0, NICHE.y0);
+  s.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: WALL_D, bevelEnabled: false, curveSegments: 32 });
+  const wall = mesh(geo, new THREE.MeshStandardMaterial({ map: mosaicTex, roughness: 0.6 }), scene, [0, 0, WALL_Z - WALL_D]);
+  wall.castShadow = false;
+  // niche interior
+  mesh(new THREE.PlaneGeometry(NICHE.w + 0.02, NICHE.yS + rr - NICHE.y0 + 0.02), new THREE.MeshStandardMaterial({ map: plasterTex, roughness: 0.8 }), scene,
+    [NICHE.cx, (NICHE.y0 + NICHE.yS + rr) / 2, WALL_Z - WALL_D + 0.01], { cast: false });
+  // white arch trim
+  const pts = [V(x0, NICHE.y0), V(x0, NICHE.yS)];
+  for (let i = 1; i <= 24; i++) { const a = Math.PI - i * Math.PI / 24; pts.push(V(NICHE.cx + Math.cos(a) * rr, NICHE.yS + Math.sin(a) * rr)); }
+  pts.push(V(x1, NICHE.y0));
+  const trim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 80, 0.035, 8, false);
+  mesh(trim, M('#f4f1ea'), scene, [0, 0, WALL_Z + 0.01]);
+  mesh(new THREE.BoxGeometry(NICHE.w + 0.1, 0.05, 0.12), M('#f4f1ea'), scene, [NICHE.cx, NICHE.y0 - 0.02, WALL_Z + 0.02]);
+  // cornice + dado
+  mesh(new THREE.BoxGeometry(10, 0.14, 0.12), M('#f1ece0'), scene, [0, 3.2, WALL_Z + 0.06]);
+  mesh(new THREE.BoxGeometry(10, 0.05, 0.06), M('#2BA6C9'), scene, [0, 3.08, WALL_Z + 0.03]);
+  mesh(new THREE.BoxGeometry(10, 0.32, 0.06), M('#d9cdb4'), scene, [0, 0.16, WALL_Z + 0.03], { cast: false });
+  // shelves in niche
+  for (const y of [1.36, 1.84]) mesh(new THREE.BoxGeometry(NICHE.w - 0.02, 0.035, WALL_D - 0.02), M('#8A5A35'), scene, [NICHE.cx, y, WALL_Z - WALL_D / 2]);
+}
+
+// bench (carved wood)
+const BENCH = V(-1.3, 0, -2.16);
+{
+  const wood = M('#8A5A35'), woodD = M('#6e4527');
+  const b = group(scene, BENCH.toArray());
+  mesh(new THREE.BoxGeometry(1.15, 0.07, 0.46), wood, b, [0, 0.42, 0]);
+  mesh(new THREE.BoxGeometry(1.15, 0.05, 0.06), woodD, b, [0, 0.37, 0.21]);
+  for (const sx of [-0.52, 0.52]) for (const sz of [-0.19, 0.19]) {
+    mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.38, 12), wood, b, [sx, 0.19, sz]);
+    sphere(0.045, woodD, b, [sx, 0.12, sz]);
+    sphere(0.045, woodD, b, [sx, 0.28, sz]);
+  }
+  // back + arms
+  for (const sx of [-0.52, 0.52]) {
+    mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 12), wood, b, [sx, 0.7, -0.2]);
+    sphere(0.05, woodD, b, [sx, 0.97, -0.2]);
+    mesh(new THREE.BoxGeometry(0.06, 0.05, 0.42), wood, b, [sx, 0.62, 0]);
+    mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 10), wood, b, [sx, 0.52, 0.18]);
+  }
+  mesh(new THREE.BoxGeometry(1.1, 0.07, 0.05), wood, b, [0, 0.92, -0.2]);
+  mesh(new THREE.BoxGeometry(1.1, 0.04, 0.04), woodD, b, [0, 0.5, -0.2]);
+  for (let i = 0; i < 7; i++) {
+    const x = -0.39 + i * 0.13;
+    mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.4, 8), wood, b, [x, 0.71, -0.2]);
+    sphere(0.028, woodD, b, [x, 0.71, -0.19]);
+  }
+  // carved rosette on top rail
+  for (const x of [-0.3, 0, 0.3]) mesh(new THREE.TorusGeometry(0.032, 0.01, 6, 16), woodD, b, [x, 0.92, -0.17]);
+}
+
+// mulberry tree
+{
+  const r = rngFor(21);
+  const t = group(scene, [2.0, 0, -1.95]);
+  const bark = M('#6B4A2F'), barkD = M('#57391f');
+  mesh(new THREE.CylinderGeometry(0.09, 0.16, 1.7, 14), bark, t, [0, 0.85, 0], { rot: [0, 0, 0.06] });
+  mesh(new THREE.CylinderGeometry(0.04, 0.07, 0.8, 10), barkD, t, [-0.25, 1.75, 0.05], { rot: [0.1, 0, 0.7] });
+  mesh(new THREE.CylinderGeometry(0.04, 0.07, 0.8, 10), barkD, t, [0.24, 1.8, -0.05], { rot: [-0.1, 0, -0.6] });
+  const greens = ['#4F7D3A', '#5E8F44', '#3E6B2F', '#6c9a48'];
+  for (let i = 0; i < 20; i++) {
+    const a = r() * Math.PI * 2, rad = 0.2 + r() * 0.85;
+    sphere(0.32 + r() * 0.3, M(greens[i % 4]), t, [Math.cos(a) * rad, 2.05 + r() * 0.75, Math.sin(a) * rad * 0.7]);
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = r() * Math.PI * 2, el = (r() - 0.3) * 1.2;
+    const p = V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)).multiplyScalar(0.95);
+    sphere(0.028, M(r() < 0.6 ? '#3B1F3A' : '#7a2a45'), t, [p.x, 2.35 + p.y * 0.7, p.z * 0.7], [1, 1.3, 1]);
+  }
+}
+// clay pots
+for (const [x, z, s] of [[2.7, -2.25, 1], [-2.45, -2.25, 0.8]]) {
+  const pot = group(scene, [x, 0, z]); pot.scale.setScalar(s);
+  const prof = [V(0, 0), V(0.14, 0), V(0.2, 0.18), V(0.17, 0.34), V(0.2, 0.37), V(0, 0.37)].map(p => new THREE.Vector2(p.x, p.y));
+  mesh(new THREE.LatheGeometry(prof, 28), M('#a85a34'), pot);
+  for (let i = 0; i < 6; i++) sphere(0.12, M('#5E8F44'), pot, [Math.cos(i) * 0.09, 0.45 + (i % 3) * 0.05, Math.sin(i) * 0.09]);
+}
+
+// contact-shadow blobs
+const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, color: 0x000000, transparent: true, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
+function blob(sx, sz, pos = [0, 0, 0]) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), blobMat);
+  m.rotation.x = -Math.PI / 2; m.scale.set(sx, sz, 1); m.position.set(pos[0], 0.003, pos[2]); m.renderOrder = 1;
+  scene.add(m); return m;
+}
+blob(1.35, 0.7, BENCH.toArray());
+blob(0.9, 0.9, [2.0, 0, -1.95]);
+
+// ───────────────────────────── jar ─────────────────────────────
+const JAR_H = 0.28;
+const jarProfile = [[0, 0], [0.08, 0], [0.1, 0.02], [0.125, 0.07], [0.135, 0.12], [0.125, 0.18], [0.095, 0.225], [0.065, 0.245], [0.07, 0.265], [0.068, 0.28], [0, 0.28]].map(([x, y]) => new THREE.Vector2(x, y));
+const jarMat = new THREE.MeshStandardMaterial({ map: jarTex, roughness: 0.6, bumpMap: clayBump, bumpScale: 0.25 });
+const jarGeo = new THREE.LatheGeometry(jarProfile, 48);
+function makeJar(parent) {
+  const g = group(parent);
+  mesh(jarGeo, jarMat, g);
+  mesh(new THREE.BoxGeometry(0.055, 0.006, 0.012), M('#0c0c0c'), g, [0, 0.281, 0]);
+  return g;
+}
+// storeroom hint: jars in the niche
+for (const [x, y, s] of [[-1.58, 0.9, 1.0], [-1.3, 0.9, 1.1], [-1.02, 0.9, 0.95], [-1.55, 1.38, 0.9], [-1.3, 1.38, 0.85], [-1.05, 1.38, 0.9], [-1.45, 1.86, 0.8], [-1.15, 1.86, 0.8]]) {
+  const j = makeJar(scene); j.position.set(x, y, WALL_Z - WALL_D / 2); j.scale.setScalar(s); j.rotation.y = x * 3;
+}
+
+// ───────────────────────────── Xumcha 3: props (clay lump, money sack, New Year decor, fireworks) ─────────────────────────────
+// wet clay lump (loy)
+const clayMat = new THREE.MeshStandardMaterial({ color: '#9a5634', roughness: 0.36, metalness: 0, bumpMap: clayBump, bumpScale: 0.5 });
+const clayGeo = (() => {
+  const g = new THREE.SphereGeometry(0.085, 40, 28); const p = g.attributes.position; const r = rngFor(404); const v = V();
+  const k = [r() * 6, r() * 6, r() * 6];
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); const n = v.clone().normalize();
+    const d = 1 + 0.12 * Math.sin(n.x * 5 + k[0]) * Math.sin(n.y * 4 + k[1]) + 0.07 * Math.sin(n.z * 7 + k[2]);
+    v.copy(n).multiplyScalar(0.085 * d); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals(); return g;
+})();
+const clay = mesh(clayGeo, clayMat, scene);
+const drip = sphere(0.024, clayMat, scene, [0, 0, 0]);
+let clayState = { visible: false, pos: V(), scale: V(1, 1, 1), yaw: 0 };
+let dripState = { visible: false, pos: V(), flat: 0 };
+
+// money sack (qop)
+const burlapTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#b38f58'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(90,60,25,0.35)'; g.lineWidth = 3;
+  for (let i = 0; i < w; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+  const r = rngFor(9); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '70,45,20' : '230,200,150'},${r() * 0.08})`; g.fillRect(r() * w, r() * h, 3, 3); }
+}, { repeat: [3, 2] });
+const sack = group(scene);
+{
+  const prof = [[0, 0], [0.12, 0], [0.19, 0.05], [0.21, 0.14], [0.19, 0.24], [0.13, 0.31], [0.07, 0.34], [0.06, 0.36], [0.09, 0.41], [0.0, 0.41]].map(([x, y]) => new THREE.Vector2(x, y));
+  mesh(new THREE.LatheGeometry(prof, 32), new THREE.MeshStandardMaterial({ map: burlapTex, roughness: 0.9, bumpMap: clayBump, bumpScale: 0.4 }), sack);
+  mesh(new THREE.TorusGeometry(0.064, 0.014, 8, 20), M('#6e4520'), sack, [0, 0.345, 0], { rot: [Math.PI / 2, 0, 0] });
+  const face = new THREE.MeshStandardMaterial({ map: banknoteTex, roughness: 0.7 }); const edge = M('#5e9468');
+  const bmats = [edge, edge, edge, edge, face, face];
+  for (const k of [-1, 0, 1]) mesh(new THREE.BoxGeometry(0.16, 0.075, 0.002), bmats, sack, [k * 0.025, 0.44, k * 0.012], { rot: [0, k * 0.6, k * 0.3] });
+}
+const sackShadow = blob(0.55, 0.55);
+let sackState = { visible: true, pos: V(), squash: 0, yaw: 0 };
+
+// New Year decor: string lights along the cornice + lantern on the mulberry tree
+{
+  const cols = ['#ff4d4d', '#ffd34d', '#5dff8a', '#4db8ff', '#ff8ad8'];
+  const mats = cols.map(c => new THREE.MeshBasicMaterial({ color: c }));
+  const bg = new THREE.SphereGeometry(0.036, 12, 8); const pts = [];
+  for (let i = 0; i <= 44; i++) {
+    const x = -4.8 + i * 0.22, sag = 0.14 * Math.sin(((i % 9) / 9) * Math.PI);
+    const p = V(x, 3.02 - sag, WALL_Z + 0.12); pts.push(p);
+    const m = new THREE.Mesh(bg, mats[i % 5]); m.position.copy(p).add(V(0, -0.04, 0)); scene.add(m);
+  }
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 0.006, 5, false), M('#1a1a1a', { bumpMap: null }), scene, [0, 0, 0], { cast: false });
+}
+const LANTERN = V(1.62, 1.62, -1.72);
+{
+  const lg = group(scene, LANTERN.toArray());
+  mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.42, 6), M('#222222', { bumpMap: null }), lg, [0, 0.33, 0], { cast: false });
+  const glow = new THREE.MeshStandardMaterial({ color: '#ffcf8a', emissive: '#ff9a3c', emissiveIntensity: 2.4, roughness: 0.5 });
+  mesh(new THREE.SphereGeometry(0.085, 24, 16), glow, lg, [0, 0, 0], { scale: [1, 1.25, 1], cast: false });
+  mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.03, 16), M('#8a1f1f'), lg, [0, 0.11, 0], { cast: false });
+  mesh(new THREE.CylinderGeometry(0.06, 0.045, 0.03, 16), M('#8a1f1f'), lg, [0, -0.11, 0], { cast: false });
+}
+const lanternLight = new THREE.PointLight(0xffa860, 2.4, 4.5, 2); lanternLight.position.copy(LANTERN); scene.add(lanternLight);
+
+// fireworks (deterministic)
+const sparkTex = canvasTex(64, 64, (g, w) => {
+  const grd = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.25, 'rgba(255,255,255,0.8)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, w, w);
+});
+sparkTex.wrapS = sparkTex.wrapT = THREE.ClampToEdgeWrapping;
+const FW = BURSTS.map(([t0, x, y, col], bi) => {
+  const r = rngFor(500 + bi), N = 80, TR = 3;
+  const dirs = [];
+  for (let i = 0; i < N; i++) { const u = r() * 2 - 1, a = r() * Math.PI * 2, s = Math.sqrt(1 - u * u); dirs.push(V(s * Math.cos(a), u, s * Math.sin(a)).multiplyScalar(0.8 + 0.35 * r())); }
+  const geo = new THREE.BufferGeometry(); const pos = new Float32Array(N * TR * 3), ca = new Float32Array(N * TR * 3);
+  const c = hex(col);
+  for (let i = 0; i < N; i++) for (let k = 0; k < TR; k++) { const f = [1, 0.45, 0.18][k]; ca.set([c.r * f, c.g * f, c.b * f], (i * TR + k) * 3); }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+  const mat = new THREE.PointsMaterial({ size: 0.34, map: sparkTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+  const rocket = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: col })); scene.add(rocket);
+  return { t0, c: V(x, y, -8), col: c, dirs, pts, mat, pos, N, TR, rocket };
+});
+function updateFireworks(t) {
+  let flash = 0; const fc = new THREE.Color(0, 0, 0);
+  for (const b of FW) {
+    const dt = t - b.t0;
+    const rl = (t - (b.t0 - 0.7)) / 0.7;
+    b.rocket.visible = rl >= 0 && rl < 1;
+    if (b.rocket.visible) b.rocket.position.set(b.c.x + 0.2 * Math.sin(rl * 6), lerp(3.2, b.c.y, 1 - Math.pow(1 - rl, 2)), b.c.z);
+    if (dt < 0 || dt > 2.4) { b.pts.visible = false; continue; }
+    b.pts.visible = true;
+    b.mat.opacity = Math.pow(clamp(1 - dt / 2.4), 1.3);
+    for (let i = 0; i < b.N; i++) for (let k = 0; k < b.TR; k++) {
+      const tt = Math.max(0, dt - k * 0.07), d = b.dirs[i], s = 3.6 * (1 - Math.exp(-tt * 2.6));
+      b.pos.set([b.c.x + d.x * s, b.c.y + d.y * s - 0.55 * tt * tt, b.c.z + d.z * s], (i * b.TR + k) * 3);
+    }
+    b.pts.geometry.attributes.position.needsUpdate = true;
+    const f = Math.exp(-dt * 3.2); flash += f; fc.r += b.col.r * f; fc.g += b.col.g * f; fc.b += b.col.b * f;
+  }
+  return { flash, fc };
+}
+
+// ───────────────────────────── money ─────────────────────────────
+const money = group(scene);
+const NOTES = [];
+{
+  const geo = new THREE.BoxGeometry(0.16, 0.075, 0.002);
+  const face = new THREE.MeshStandardMaterial({ map: banknoteTex, roughness: 0.7 });
+  const edge = M('#5e9468');
+  const mats = [edge, edge, edge, edge, face, face];
+  for (let i = 0; i < 9; i++) {
+    const piv = group(money);
+    const m = mesh(geo, mats, piv, [0, 0.03, 0]); m.castShadow = true;
+    NOTES.push(piv);
+  }
+}
+function setMoney(fan, wobble = 0) {
+  NOTES.forEach((p, i) => {
+    const c = i - (NOTES.length - 1) / 2;
+    p.rotation.set(0, 0, -c * 0.17 * fan + wobble * Math.sin(i * 1.7) * 0.04);
+    p.position.set(0, 0, i * 0.0032 - 0.014);
+  });
+}
+
+// ───────────────────────────── note ─────────────────────────────
+const note = group(scene);
+let noteFoldL, noteFoldR;
+function buildNote() {
+  const front = noteTexFront();
+  const mk = (half) => {
+    const hinge = group(note);
+    const g = new THREE.PlaneGeometry(0.12, 0.16);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, half < 0 ? uv.getX(i) * 0.5 : 0.5 + uv.getX(i) * 0.5);
+    const off = half * 0.06;
+    mesh(g, new THREE.MeshStandardMaterial({ map: front, roughness: 0.75 }), hinge, [off, 0, 0]);
+    mesh(new THREE.PlaneGeometry(0.12, 0.16), new THREE.MeshStandardMaterial({ map: noteTexBack, roughness: 0.75, side: THREE.BackSide }), hinge, [off, 0, 0]);
+    return hinge;
+  };
+  noteFoldL = mk(-1); noteFoldR = mk(1);
+}
+function setNoteFold(open) { // open=1 flat, 0 closed (folded shut)
+  const a = (1 - open) * Math.PI * 0.48;
+  noteFoldL.rotation.y = -a; noteFoldR.rotation.y = a;
+}
+
+// ───────────────────────────── characters ─────────────────────────────
+function makeArm(parent, side, o) {
+  const shoulder = group(parent, o.at);
+  capsule(o.r, o.L1, o.upper, shoulder, [0, -o.L1 / 2, 0]);
+  const elbow = group(shoulder, [0, -o.L1, 0]);
+  capsule(o.r * 0.92, o.L2, o.lower, elbow, [0, -o.L2 / 2, 0]);
+  const hand = group(elbow, [0, -o.L2, 0]);
+  sphere(o.handR, o.skin, hand, [0, -o.handR * 0.7, 0], [1, 1.1, 0.85]);
+  const finger = capsule(o.handR * 0.32, o.handR * 1.1, o.skin, hand, [0, -o.handR * 1.9, 0.01]);
+  finger.visible = false;
+  const thumb = sphere(o.handR * 0.4, o.skin, hand, [side * o.handR * 0.55, -o.handR * 0.4, o.handR * 0.4]);
+  return { shoulder, elbow, hand, finger, thumb, side, L1: o.L1, L2: o.L2 + o.handR * 0.7, rest: o.at.slice() };
+}
+const _q = new THREE.Quaternion();
+function ik(arm, targetW, poleLocal) {
+  const sh = arm.shoulder, p = sh.parent;
+  p.updateMatrixWorld(true);
+  const T = p.worldToLocal(targetW.clone()).sub(sh.position);
+  const L1 = arm.L1, L2 = arm.L2;
+  const d = Math.max(T.length(), 1e-4);
+  const dc = clamp(d, Math.abs(L1 - L2) + 1e-3, L1 + L2 - 1e-3);
+  const dir = T.clone().divideScalar(d);
+  const A = Math.acos(clamp((L1 * L1 + dc * dc - L2 * L2) / (2 * L1 * dc), -1, 1));
+  const pole = poleLocal.clone().normalize();
+  const pp = pole.sub(dir.clone().multiplyScalar(pole.dot(dir)));
+  if (pp.lengthSq() < 1e-6) pp.set(0, 0, -1);
+  pp.normalize();
+  const u = dir.clone().multiplyScalar(Math.cos(A)).addScaledVector(pp, Math.sin(A));
+  sh.quaternion.setFromUnitVectors(DOWN, u);
+  const E = u.clone().multiplyScalar(L1);
+  const f = dir.clone().multiplyScalar(dc).sub(E).normalize();
+  f.applyQuaternion(_q.copy(sh.quaternion).invert());
+  arm.elbow.quaternion.setFromUnitVectors(DOWN, f);
+  arm.hand.quaternion.identity();
+}
+function restArm(arm, swing = 0) {
+  arm.shoulder.position.set(...arm.rest);
+  arm.shoulder.quaternion.setFromEuler(new THREE.Euler(swing, 0, arm.side * 0.12));
+  arm.elbow.quaternion.setFromEuler(new THREE.Euler(-0.2, 0, 0));
+  arm.hand.quaternion.identity();
+}
+
+function makeFace(head, HC, o) {
+  const f = {};
+  const white = M('#ffffff', { roughness: 0.12, bumpMap: null });
+  const black = M('#0a0a0a', { roughness: 0.1, bumpMap: null });
+  const shine = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  f.eyes = [];
+  for (const s of [-1, 1]) {
+    const eg = group(head, HC.clone().add(V(s * o.eyeX, o.eyeY, o.eyeZ)).toArray());
+    sphere(o.eyeR, white, eg, [0, 0, 0], [1, 1, 0.8], { cast: false });
+    const pg = group(eg, [0, 0, o.eyeR * 0.62]);
+    sphere(o.pupilR, black, pg, [0, 0, 0], [1, 1, 0.55], { cast: false });
+    sphere(o.pupilR * 0.3, shine, pg, [o.pupilR * 0.35, o.pupilR * 0.4, o.pupilR * 0.45], [1, 1, 1], { cast: false });
+    eg.userData.pupil = pg;
+    f.eyes.push(eg);
+    if (o.lids) {
+      const lidGeo = new THREE.SphereGeometry(o.eyeR * 1.12, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+      const lid = mesh(lidGeo, o.skin, eg, [0, 0, 0], { cast: false });
+      eg.userData.lid = lid;
+    }
+  }
+  f.brows = [];
+  for (const s of [-1, 1]) {
+    const bg = group(head, HC.clone().add(V(s * o.eyeX, o.eyeY + o.browY, o.eyeZ + 0.012)).toArray());
+    capsule(o.browR, o.browL, o.browMat, bg, [0, 0, 0], [0, 0, Math.PI / 2]);
+    bg.userData.base = bg.position.clone(); bg.userData.side = s;
+    f.brows.push(bg);
+  }
+  const mg = group(head, HC.clone().add(V(0, o.mouthY, o.mouthZ)).toArray());
+  mg.rotation.x = o.mouthTilt || 0;
+  f.mouthIn = sphere(o.mouthR, M('#4a1212', { bumpMap: null, roughness: 0.5 }), mg, [0, 0, 0], [1.15, 0.2, 0.42], { cast: false });
+  f.tongue = sphere(o.mouthR * 0.55, M('#c45a5a', { bumpMap: null }), mg, [0, -o.mouthR * 0.25, 0.006], [1.1, 0.4, 0.4], { cast: false });
+  f.smile = mesh(new THREE.TorusGeometry(o.mouthR * 0.95, o.mouthR * 0.13, 6, 20, Math.PI), M('#4a1a14', { bumpMap: null }), mg, [0, o.mouthR * 0.55, 0.004], { rot: [0, 0, Math.PI], cast: false });
+  f.mouthR = o.mouthR;
+  return f;
+}
+
+function makeBoy() {
+  const skin = M('#E8B48C'), tee = M('#C8323A'), shorts = M('#2F3E5C'), shoe = M('#3a2a22'), hairM = M('#141414');
+  const root = group(scene);
+  for (const s of [-1, 1]) {
+    capsule(0.068, 0.09, shorts, root, [s * 0.078, 0.15, 0]);
+    sphere(0.072, shoe, root, [s * 0.078, 0.045, 0.03], [1, 0.6, 1.35]);
+  }
+  const body = group(root, [0, 0.2, 0]);
+  capsule(0.16, 0.12, tee, body, [0, 0.17, 0]);
+  sphere(0.06, skin, body, [0, 0.35, 0]);
+  const head = group(body, [0, 0.36, 0]);
+  const HC = V(0, 0.19, 0);
+  sphere(0.25, skin, head, HC.toArray());
+  for (const s of [-1, 1]) sphere(0.05, skin, head, HC.clone().add(V(s * 0.245, 0, 0)).toArray(), [0.5, 1, 0.8]);
+  sphere(0.032, skin, head, HC.clone().add(V(0, -0.035, 0.245)).toArray(), [1.1, 0.9, 0.9]);
+  // 14 curls
+  const hr = rngFor(14);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + hr() * 0.3, el = i % 2 ? 0.55 + hr() * 0.25 : 0.95 + hr() * 0.35;
+    let d = V(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el));
+    if (d.z > 0.35 && d.y < 0.75) d.y += 0.3;
+    d.normalize();
+    sphere(0.072 + hr() * 0.016, hairM, head, HC.clone().addScaledVector(d, 0.235).toArray());
+  }
+  const freck = M('#a8653f', { bumpMap: null });
+  for (const [x, y] of [[-0.5, -0.2], [-0.58, -0.12], [-0.44, -0.1], [0.5, -0.2], [0.58, -0.12], [0.44, -0.1]])
+    onSurface(head, HC, 0.25, V(x, y, 0.85), 0.012, freck);
+  const face = makeFace(head, HC, { eyeX: 0.095, eyeY: 0.02, eyeZ: 0.2, eyeR: 0.062, pupilR: 0.036, browY: 0.085, browR: 0.012, browL: 0.055, browMat: hairM, mouthY: -0.115, mouthZ: 0.218, mouthR: 0.045, mouthTilt: 0.45, skin });
+  const armO = { L1: 0.13, L2: 0.11, r: 0.045, upper: tee, lower: skin, skin, handR: 0.045 };
+  const armL = makeArm(body, 1, { ...armO, at: [0.175, 0.32, 0] });
+  const armR = makeArm(body, -1, { ...armO, at: [-0.175, 0.32, 0] });
+  const shadow = blob(0.55, 0.45);
+  return { name: 'BOY', root, body, head, HC, face, armL, armR, shadow, bodyY: 0.2, headR: 0.25 };
+}
+
+function makeRich() {
+  const skin = M('#E9B796'), suit = M('#6E1A2E'), suitD = M('#561322'), shoe = M('#111111', { roughness: 0.35 }), hairM = M('#0d0d0d', { roughness: 0.45 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#D4A93A', roughness: 0.3, metalness: 0.85 });
+  const root = group(scene);
+  for (const s of [-1, 1]) {
+    capsule(0.085, 0.62, suitD, root, [s * 0.09, 0.45, 0]);
+    sphere(0.09, shoe, root, [s * 0.09, 0.05, 0.05], [1, 0.55, 1.6]);
+  }
+  sphere(0.2, suitD, root, [0, 0.82, 0], [1, 0.55, 0.85]);
+  const body = group(root, [0, 0.82, 0]);
+  capsule(0.215, 0.26, suit, body, [0, 0.35, 0]);
+  sphere(0.07, M('#f3efe6'), body, [0, 0.55, 0.185], [1, 1.7, 0.35]);
+  sphere(0.03, M('#3b0d18'), body, [0, 0.6, 0.205], [1.2, 0.7, 0.5]);
+  for (const y of [0.22, 0.32, 0.42]) sphere(0.016, gold, body, [0, y, 0.215]);
+  mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.12, 16), skin, body, [0, 0.72, 0]);
+  const chain = mesh(new THREE.TorusGeometry(0.105, 0.011, 8, 40), gold, body, [0, 0.66, 0.035], { rot: [Math.PI / 2 - 0.5, 0, 0] });
+  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.008, 20), gold, body, [0, 0.58, 0.2], { rot: [Math.PI / 2 - 0.25, 0, 0] });
+  const head = group(body, [0, 0.72, 0]);
+  const HC = V(0, 0.13, 0);
+  sphere(0.19, skin, head, HC.toArray());
+  for (const s of [-1, 1]) sphere(0.04, skin, head, HC.clone().add(V(s * 0.185, 0, 0)).toArray(), [0.5, 1, 0.8]);
+  sphere(0.036, skin, head, HC.clone().add(V(0, -0.02, 0.19)).toArray(), [1, 0.95, 1]);
+  const shell = mesh(new THREE.SphereGeometry(0.203, 40, 20, 0, Math.PI * 2, 0, 1.3), hairM, head, HC.clone().add(V(0, 0.012, -0.012)).toArray(), { rot: [-0.42, 0, 0] });
+  const cheek = M('#d8707a', { bumpMap: null });
+  for (const s of [-1, 1]) onSurface(head, HC, 0.19, V(s * 0.62, -0.32, 0.72), 0.04, cheek, 0.2);
+  const face = makeFace(head, HC, { eyeX: 0.07, eyeY: 0.025, eyeZ: 0.158, eyeR: 0.045, pupilR: 0.027, browY: 0.065, browR: 0.013, browL: 0.06, browMat: hairM, mouthY: -0.098, mouthZ: 0.162, mouthR: 0.036, mouthTilt: 0.5, skin });
+  for (const s of [-1, 1]) {
+    const mu = capsule(0.009, 0.055, hairM, head, HC.clone().add(V(s * 0.035, -0.062, 0.18)).toArray(), [0.4, 0, s * 1.25]);
+    mu.castShadow = false;
+  }
+  const armO = { L1: 0.3, L2: 0.27, r: 0.058, upper: suit, lower: suit, skin, handR: 0.05 };
+  const armL = makeArm(body, 1, { ...armO, at: [0.27, 0.58, 0] });
+  const armR = makeArm(body, -1, { ...armO, at: [-0.27, 0.58, 0] });
+  // gold watch on left wrist
+  const watch = group(armL.elbow, [0, -armO.L2 + 0.03, 0]);
+  mesh(new THREE.TorusGeometry(0.056, 0.012, 8, 24), gold, watch, [0, 0, 0], { rot: [Math.PI / 2, 0, 0] });
+  mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 20), gold, watch, [0, 0, 0.062], { rot: [Math.PI / 2, 0, 0] });
+  mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.014, 20), M('#f6f1e2', { bumpMap: null, roughness: 0.2 }), watch, [0, 0, 0.064], { rot: [Math.PI / 2, 0, 0] });
+  for (const s of [-1, 1]) sphere(0.07, suit, body, [s * 0.24, 0.57, 0], [1, 0.8, 1]);
+  const shadow = blob(0.7, 0.55);
+  return { name: 'RICH', root, body, head, HC, face, armL, armR, shadow, bodyY: 0.82, headR: 0.19 };
+}
+
+function makeGrandpa() {
+  const skin = M('#D9A07A'), robe = new THREE.MeshStandardMaterial({ map: robeTex, roughness: 0.6, bumpMap: clayBump, bumpScale: 0.3 });
+  const robeLimb = robe.clone(); robeLimb.map = robeTex.clone(); robeLimb.map.repeat.set(3, 1); robeLimb.map.needsUpdate = true;
+  const beardM = M('#F2F0EA'), doppiM = M('#151515'), boot = M('#3A2A1E');
+  const root = group(scene);
+  const body = group(root, [0, 0.47, 0]);
+  const prof = [[0.0, -0.02], [0.25, -0.02], [0.27, 0.06], [0.24, 0.24], [0.2, 0.42], [0.17, 0.5], [0.1, 0.56], [0, 0.57]].map(([x, y]) => new THREE.Vector2(x, y));
+  const torso = new THREE.LatheGeometry(prof, 40);
+  const robeT = robe.clone(); robeT.map = robeTex.clone(); robeT.map.repeat.set(4, 1); robeT.map.needsUpdate = true;
+  mesh(torso, robeT, body);
+  sphere(0.05, M('#e8e3d6'), body, [0, 0.47, 0.15], [1.3, 1.6, 0.4]); // shirt V
+  mesh(new THREE.TorusGeometry(0.235, 0.03, 8, 32), M('#1e5a38'), body, [0, 0.12, 0], { rot: [Math.PI / 2, 0, 0] }); // belt sash
+  for (const s of [-1, 1]) {
+    capsule(0.105, 0.3, robeLimb, body, [s * 0.11, 0.03, 0.2], [Math.PI / 2, 0, 0]);
+    capsule(0.088, 0.26, robeLimb, body, [s * 0.11, -0.2, 0.37]);
+    sphere(0.085, boot, body, [s * 0.11, -0.43, 0.42], [1, 0.55, 1.5]);
+  }
+  const head = group(body, [0, 0.55, 0]);
+  const HC = V(0, 0.17, 0);
+  sphere(0.19, skin, head, HC.toArray());
+  for (const s of [-1, 1]) sphere(0.042, skin, head, HC.clone().add(V(s * 0.185, 0, 0)).toArray(), [0.5, 1, 0.8]);
+  sphere(0.042, skin, head, HC.clone().add(V(0, -0.02, 0.19)).toArray(), [1, 1, 1]);
+  // beard: soft spheres
+  const br = rngFor(33);
+  for (let i = 0; i < 22; i++) {
+    const u = (i % 6) / 5 - 0.5, row = Math.floor(i / 6);
+    const y = -0.08 - row * 0.075 - br() * 0.02, w = 0.17 - row * 0.035;
+    const x = u * 2 * w, z = Math.sqrt(Math.max(0, 0.034 - x * x)) + 0.03 - row * 0.012;
+    sphere(0.055 + br() * 0.025 - row * 0.006, beardM, head, HC.clone().add(V(x, y, z)).toArray());
+  }
+  sphere(0.07, beardM, head, HC.clone().add(V(0, -0.33, 0.09)).toArray());
+  for (const s of [-1, 1]) sphere(0.045, beardM, head, HC.clone().add(V(s * 0.045, -0.06, 0.17)).toArray(), [1.35, 0.6, 0.75]);
+  // doppi with 4 white almond motifs
+  const doppi = group(head, HC.clone().add(V(0, 0.14, -0.01)).toArray());
+  doppi.rotation.x = -0.12;
+  mesh(new THREE.CylinderGeometry(0.168, 0.188, 0.11, 4, 1), doppiM, doppi, [0, 0, 0], { rot: [0, Math.PI / 4, 0] });
+  const almond = M('#ffffff', { bumpMap: null });
+  for (let k = 0; k < 4; k++) {
+    const fg = group(doppi); fg.rotation.y = k * Math.PI / 2;
+    const a = sphere(1, almond, fg, [0, 0.0, 0.126], [0.026, 0.044, 0.007], { cast: false });
+    a.rotation.set(-0.18, 0, 0.55);
+  }
+  sphere(0.02, almond, doppi, [0, 0.057, 0], [1.6, 0.3, 1.6], { cast: false });
+  const face = makeFace(head, HC, { eyeX: 0.068, eyeY: 0.03, eyeZ: 0.16, eyeR: 0.038, pupilR: 0.024, browY: 0.055, browR: 0.018, browL: 0.06, browMat: beardM, mouthY: -0.1, mouthZ: 0.168, mouthR: 0.034, mouthTilt: 0.5, lids: true, skin });
+  const armO = { L1: 0.26, L2: 0.23, r: 0.068, upper: robeLimb, lower: robeLimb, skin, handR: 0.045 };
+  const armL = makeArm(body, 1, { ...armO, at: [0.2, 0.47, 0] });
+  const armR = makeArm(body, -1, { ...armO, at: [-0.2, 0.47, 0] });
+  const shadow = blob(0.6, 0.6);
+  return { name: 'GRANDFATHER', root, body, head, HC, face, armL, armR, shadow, bodyY: 0.47, headR: 0.19 };
+}
+
+const boy = makeBoy(), rich = makeRich(), grandpa = makeGrandpa();
+const CHARS = { BOY: boy, RICH: rich, GRANDFATHER: grandpa };
+
+// ───────────────────────────── rig controls ─────────────────────────────
+function resetChar(ch) {
+  ch.root.position.set(0, 0, 0); ch.root.rotation.set(0, 0, 0); ch.root.visible = true;
+  ch.body.position.set(0, ch.bodyY, 0); ch.body.rotation.set(0, 0, 0);
+  ch.head.quaternion.identity();
+  restArm(ch.armL); restArm(ch.armR);
+  ch.armL.finger.visible = ch.armR.finger.visible = false;
+  setFace(ch, {});
+}
+function setFace(ch, { open = 0, smile = 0, browUp = 0, browAngry = 0, browTilt = 0, blink = 0, gx = 0, gy = 0, lid = 0.0 }) {
+  const f = ch.face, R = f.mouthR;
+  f.mouthIn.scale.set(R * (1.15 - open * 0.25), R * (0.14 + open * 0.95), R * 0.42);
+  f.mouthIn.visible = open > 0.06 || smile < 0.3;
+  f.tongue.visible = open > 0.25;
+  f.tongue.scale.set(R * 0.6, R * 0.22 * open, R * 0.25);
+  f.smile.visible = smile > 0.05;
+  f.smile.scale.set(1, 0.4 + smile * 0.7, 1);
+  for (const b of f.brows) {
+    const s = b.userData.side;
+    b.position.copy(b.userData.base).add(V(0, browUp * 0.03 * (ch.headR / 0.2), 0));
+    b.rotation.z = s * (-browAngry * 0.45 + browUp * 0.15) + browTilt * s * s * (s > 0 ? 0.3 : -0.3);
+  }
+  for (const e of f.eyes) {
+    e.scale.y = Math.max(0.08, 1 - blink);
+    e.userData.pupil.position.x = gx * 0.012 * (ch.headR / 0.2);
+    e.userData.pupil.position.y = gy * 0.012 * (ch.headR / 0.2);
+    if (e.userData.lid) e.userData.lid.rotation.x = lerp(1.25, 0.25, clamp(lid + blink));
+  }
+}
+const _m = new THREE.Matrix4(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+function aimHead(ch, targetW, w = 1, extra = null) {
+  ch.root.updateMatrixWorld(true);
+  ch.head.quaternion.identity();
+  ch.head.updateMatrixWorld(true);
+  const eye = ch.head.localToWorld(ch.HC.clone());
+  const pivot = ch.head.getWorldPosition(V());
+  const tgt = targetW.clone().add(pivot.clone().sub(eye)); // aim from eye height
+  _qb.copy(ch.head.quaternion);
+  ch.head.lookAt(tgt);
+  // clamp extreme turns
+  const e = new THREE.Euler().setFromQuaternion(ch.head.quaternion, 'YXZ');
+  e.y = clamp(e.y, -1.1, 1.1); e.x = clamp(e.x, -0.6, 0.6); e.z = 0;
+  _qa.setFromEuler(e);
+  ch.head.quaternion.slerpQuaternions(_qb, _qa, w);
+  if (extra) ch.head.quaternion.multiply(_qa.setFromEuler(new THREE.Euler(extra[0] || 0, extra[1] || 0, extra[2] || 0, 'YXZ')));
+}
+const W2 = (ch, x, y, z) => { ch.root.updateMatrixWorld(true); return ch.root.localToWorld(V(x, y, z)); };
+const BW = (ch, x, y, z) => { ch.root.updateMatrixWorld(true); return ch.body.localToWorld(V(x, y, z)); };
+const headWorld = (ch) => { ch.root.updateMatrixWorld(true); return ch.head.localToWorld(ch.HC.clone()); };
+const handWorld = (arm) => { arm.hand.updateMatrixWorld(true); return arm.hand.localToWorld(V(0, -0.035, 0)); };
+const rightOf = (ch) => V(-Math.cos(ch.root.rotation.y), 0, Math.sin(ch.root.rotation.y)); // character's right (-x local)
+const poleL = V(1, -0.6, -0.7), poleR = V(-1, -0.6, -0.7);
+
+function holdJarWith(ch, jarCenterW, spread = 0.13, fwd = 0.0) {
+  const r = rightOf(ch), f = V(Math.sin(ch.root.rotation.y), 0, Math.cos(ch.root.rotation.y));
+  ik(ch.armR, jarCenterW.clone().addScaledVector(r, spread).addScaledVector(f, fwd), poleR);
+  ik(ch.armL, jarCenterW.clone().addScaledVector(r, -spread).addScaledVector(f, fwd), poleL);
+}
+
+// blinks (seeded, deterministic)
+const BLINKS = {};
+for (const [k, seed] of [['BOY', 91], ['RICH', 92], ['GRANDFATHER', 93]]) {
+  const r = rngFor(seed); const arr = []; let t = 0.6 + r();
+  while (t < DURATION) { arr.push(t); t += 2.2 + r() * 2.4; }
+  BLINKS[k] = arr;
+}
+function blinkAt(name, t) {
+  for (const b of BLINKS[name]) { const d = t - b; if (d >= 0 && d < 0.16) return Math.sin(d / 0.16 * Math.PI); }
+  return 0;
+}
+
+// ───────────────────────────── captions / speech timing ─────────────────────────────
+const WORDS = LINES.map(([speaker, text, a, b], s) => {
+  const words = text.split(' '); const d = (b - a - 0.3) / words.length;
+  return { speaker, words: words.map((w, i) => ({ text: w.toUpperCase(), t0: a + i * d, t1: a + (i + 1) * d })) };
+});
+function shotAt(t) { for (let i = CUTS.length - 2; i >= 0; i--) if (t >= CUTS[i]) return i; return 0; }
+function activeWord(t) {
+  for (let s = 0; s < WORDS.length; s++) { const L = WORDS[s];
+    for (let i = 0; i < L.words.length; i++) if (t >= L.words[i].t0 && t < L.words[i].t1) return { s, i, w: L.words[i], speaker: L.speaker }; }
+  return null;
+}
+function mouthOpen(name, t) {
+  const aw = activeWord(t);
+  if (!aw || aw.speaker !== name) return 0;
+  const d = aw.w.t1 - aw.w.t0, u = (t - aw.w.t0) / d;
+  const syl = Math.max(1, Math.round(aw.w.text.replace(/[^AEIOUOʻ]/g, '').length * 0.8));
+  const env = Math.sin(Math.PI * clamp(u / 0.88));
+  const flutter = 0.55 + 0.45 * Math.abs(Math.sin(Math.PI * syl * clamp(u / 0.88)));
+  const r = rngFor(aw.s * 31 + aw.i)();
+  return clamp(env * flutter * (0.75 + 0.25 * r));
+}
+const beat = (t) => 0.5 - 0.5 * Math.cos(2 * Math.PI * t / BEAT);
+
+// ───────────────────────────── Xumcha 3: per-shot choreography ─────────────────────────────
+const BP = V(-0.55, 0, -1.2), RP = V(0.6, 0, 0.2), G0 = V(-1.3, 0, -2.13), NICHE_W = V(-1.3, 1.35, -2.45);
+const B4 = V(-0.15, 0, 0.42);
+const yB = yawTo(BP, RP), yR = yawTo(RP, BP), YR0 = -0.5;
+const cam = { pos: V(), look: V(), fov: 38, focus: null, aperture: 0 };
+let moneyState = { visible: false, pos: V(), fan: 0, wobble: 0, roll: 0, flat: false };
+let noteState = { visible: false, pos: V(), quat: new THREE.Quaternion(), open: 0.8 };
+
+for (const ch of [boy, rich, grandpa]) {
+  ch.handMeshes = [...ch.armL.hand.children, ...ch.armR.hand.children].filter(m => m.isMesh);
+  ch.handOrig = ch.handMeshes.map(m => m.material);
+}
+const dirtyMat = new THREE.MeshStandardMaterial({ color: '#7a4630', roughness: 0.5, bumpMap: clayBump, bumpScale: 0.5 });
+function dirtyHands(ch, on) { ch.handMeshes.forEach((m, i) => { m.material = on ? dirtyMat : ch.handOrig[i]; }); }
+
+function setCam(p0, p1, look, fov, lt, dur, focus = null, aperture = 0) {
+  cam.pos.copy(vlerp(p0, p1, easeInOut(lt / dur)));
+  cam.look.copy(look); cam.fov = fov; cam.focus = focus; cam.aperture = aperture;
+}
+function place(ch, p, yaw) { ch.root.position.copy(p); ch.root.rotation.y = yaw; }
+function speakFace(ch, t, extra = {}) { setFace(ch, { open: mouthOpen(ch.name, t), blink: blinkAt(ch.name, t), ...extra }); }
+const fwdOf = (ch) => V(Math.sin(ch.root.rotation.y), 0, Math.cos(ch.root.rotation.y));
+function restHand(ch, arm) { ch.root.updateMatrixWorld(true); return arm.hand.localToWorld(V(0, -0.035, 0)); }
+function shoulderW(ch, arm) { ch.root.updateMatrixWorld(true); return arm.shoulder.getWorldPosition(V()); }
+function pointAt(ch, arm, targetW, k, pole) {
+  const sh = shoulderW(ch, arm), rest = restHand(ch, arm);
+  const tip = sh.clone().addScaledVector(targetW.clone().sub(sh).normalize(), (arm.L1 + arm.L2) * 0.97);
+  ik(arm, vlerp(rest, tip, clamp(k)), pole);
+  arm.finger.visible = k > 0.5;
+}
+let SACK_REST = null;
+function sackRest() {
+  if (!SACK_REST) {
+    place(rich, RP, YR0); rich.root.updateMatrixWorld(true);
+    SACK_REST = RP.clone().addScaledVector(rightOf(rich), -0.36).addScaledVector(fwdOf(rich), 0.3); SACK_REST.y = 0;
+  }
+  return SACK_REST.clone();
+}
+// guard pose: arms spread wide in front of the storeroom
+function guardArms(k) {
+  if (k <= 0.01) return;
+  ik(boy.armR, vlerp(restHand(boy, boy.armR), BW(boy, -0.37, 0.33, 0.07), k), poleR);
+  ik(boy.armL, vlerp(restHand(boy, boy.armL), BW(boy, 0.37, 0.33, 0.07), k), poleL);
+}
+function seatedGrandpa(t, look, smile = 0.5) {
+  place(grandpa, G0, 0);
+  grandpa.body.position.y = grandpa.bodyY + 0.003 * beat(t);
+  if (look) aimHead(grandpa, look, 0.7);
+  setFace(grandpa, { smile, lid: 0.4, blink: blinkAt('GRANDFATHER', t) });
+}
+// rich holding the collapsed clay blob in both palms; lift k: 0 chest, 1 overhead
+function richHoldsBlob(lift, big = 1) {
+  const c0 = BW(rich, 0, 0.36, 0.33), c1 = BW(rich, 0, 0.24, 0.46);
+  const cc = vlerp(c0, c1, lift);
+  const r = rightOf(rich);
+  ik(rich.armR, cc.clone().addScaledVector(r, 0.085).add(V(0, -0.045, 0)), poleR);
+  ik(rich.armL, cc.clone().addScaledVector(r, -0.085).add(V(0, -0.045, 0)), poleL);
+  clayState = { visible: true, pos: cc, scale: V(1.42 * big, 0.62 * big, 1.3 * big), yaw: rich.root.rotation.y };
+  return cc;
+}
+function heroPose(t, lt) {
+  place(rich, RP, 0.12);
+  const kl = easeOutBack(clamp((lt - 1.0) / 0.7));
+  const lift = clamp(kl, 0, 1.08);
+  rich.body.rotation.x = -0.06 * lift;
+  const cc = richHoldsBlob(lift);
+  { const k = clamp(lift), r = rightOf(rich);
+    clayState.scale = vlerp(V(1.42, 0.62, 1.3), V(1.6, 1.4, 1.6), k);
+    clayState.pos = cc.clone().add(V(0, 0.07 * k, 0));
+    ik(rich.armR, cc.clone().addScaledVector(r, lerp(0.085, 0.11, k)).add(V(0, -0.05, 0)), poleR);
+    ik(rich.armL, cc.clone().addScaledVector(r, -lerp(0.085, 0.11, k)).add(V(0, -0.05, 0)), poleL); }
+  dirtyHands(rich, true);
+  const sigh = 1 - sstep(0.8, 1.2, lt);
+  aimHead(rich, lift > 0.3 ? vlerp(cam.pos, cc, 0.35) : cc, 0.9);
+  speakFace(rich, t, { browTilt: 0.8 * sigh, browUp: 0.2 * sigh, smile: 0.9 * (1 - sigh), browAngry: 0.35 * (1 - sigh), gy: lift > 0.3 ? 0.3 : -0.6 });
+  // boy cheers
+  const hop = Math.abs(Math.sin(2 * Math.PI * t / (BEAT * 2))) * 0.03 * sstep(1.3, 1.6, lt);
+  const bp = RP.clone().add(V(-0.62, hop, -0.42));
+  place(boy, bp, 0.45);
+  const up = sstep(1.3, 1.7, lt);
+  if (up > 0.01) {
+    ik(boy.armR, vlerp(restHand(boy, boy.armR), BW(boy, -0.21, 0.62, 0.06), up), poleR);
+    ik(boy.armL, vlerp(restHand(boy, boy.armL), BW(boy, 0.21, 0.62, 0.06), up), poleL);
+  }
+  aimHead(boy, lift > 0.3 ? cc : headWorld(rich), 0.8);
+  setFace(boy, { smile: 1, open: 0.2 + 0.25 * up, browUp: 0.6, blink: blinkAt('BOY', t) });
+  seatedGrandpa(t, headWorld(rich), 1);
+}
+
+function pose(t) {
+  const s = shotAt(t), lt = t - CUTS[s], dur = CUTS[s + 1] - CUTS[s];
+  for (const ch of Object.values(CHARS)) { resetChar(ch); dirtyHands(ch, false); }
+  moneyState.visible = false; noteState.visible = false; clayState.visible = false; dripState.visible = false;
+  sackState = { visible: true, pos: sackRest(), squash: 0, yaw: 0.4 };
+  seatedGrandpa(t, null);
+
+  if (s === 0) {
+    // HOOK: RICH slams a money sack down, points at the storeroom niche
+    const imp = 0.38;
+    const shAmt = lt >= imp ? Math.exp(-(lt - imp) * 9) : 0;
+    const sr = rngFor(Math.floor(t * FPS) + 3);
+    const shk = V((sr() - 0.5) * 0.07, (sr() - 0.5) * 0.07, 0).multiplyScalar(shAmt);
+    setCam(V(1.15, 1.3, 3.7).add(shk), V(1.05, 1.26, 3.35).add(shk), V(0.05, 0.95, -0.6).add(shk), 42, lt, dur);
+    place(rich, RP, YR0);
+    rich.body.rotation.x = 0.1 + 0.04 * mouthOpen('RICH', t);
+    const sp = sackRest();
+    const fall = clamp((lt - 0.12) / (imp - 0.12));
+    sp.y = lt < imp ? 0.48 * (1 - fall * fall) : 0;
+    sackState.pos = sp;
+    sackState.squash = lt >= imp ? 0.24 * Math.exp(-(lt - imp) * 9) * Math.cos((lt - imp) * 28) : 0;
+    if (lt < 0.14) ik(rich.armL, sp.clone().add(V(0, 0.4, 0)), poleL);
+    pointAt(rich, rich.armR, NICHE_W, easeOutBack(clamp((lt - 0.45) / 0.35)), poleR);
+    aimHead(rich, vlerp(cam.pos, NICHE_W, 0.45), 0.9);
+    speakFace(rich, t, { browAngry: 0.55, smile: 0.35 });
+    // BOY jumps in front of the storeroom, arms wide
+    place(boy, BP, yB);
+    const react = sstep(0.45, 0.95, lt);
+    guardArms(react);
+    aimHead(boy, headWorld(rich), 0.85);
+    setFace(boy, { browAngry: 0.75 * react, open: 0.12 * react, browUp: 0.4 * (1 - react), blink: blinkAt('BOY', t) });
+    aimHead(grandpa, headWorld(rich), 0.7);
+  }
+  else if (s === 1) {
+    // close-up: BOY blocks, shakes his head
+    const P = BP;
+    setCam(P.clone().add(V(0.78, 0.8, 1.68)), P.clone().add(V(0.68, 0.78, 1.48)), P.clone().add(V(0, 0.6, 0)), 38, lt, dur, P.clone().add(V(0, 0.62, 0.15)), 0.016);
+    place(boy, P, 0.5);
+    rich.root.visible = false;
+    const shake = Math.sin(2 * Math.PI * 2 * (lt - 0.35)) * sstep(0.3, 0.55, lt) * (1 - sstep(1.4, 1.8, lt));
+    boy.body.rotation.y = -0.06 * shake;
+    guardArms(1);
+    aimHead(boy, cam.pos, 1, [0.03, 0.34 * shake, 0.05 * shake]);
+    speakFace(boy, t, { browAngry: 0.8, gx: -shake * 0.4 });
+    aimHead(grandpa, headWorld(boy), 0.7);
+  }
+  else if (s === 2) {
+    // RICH fans MONEY: "your grandpa said a hundred!"
+    const P = RP;
+    setCam(P.clone().add(V(0.25, 1.3, 2.7)), P.clone().add(V(0.2, 1.3, 2.48)), P.clone().add(V(-0.38, 1.05, 0.05)), 40, lt, dur, P.clone().add(V(0, 1.4, 0.2)), 0.006);
+    place(rich, P, 0.08);
+    rich.body.rotation.x = -0.04; rich.body.rotation.z = 0.03 * Math.sin(2 * Math.PI * t / (BEAT * 2));
+    const fan = easeOutBack(clamp((lt - 0.15) / 0.5));
+    const flick = Math.sin(2 * Math.PI * 2 * t) * sstep(0.6, 0.9, lt);
+    aimHead(rich, cam.pos, 1, [0, 0, 0.05]);
+    speakFace(rich, t, { browUp: sstep(0.1, 0.45, lt) * (0.85 + 0.15 * flick), smile: 0.6, gx: 0.2 });
+    ik(rich.armR, BW(rich, -0.2, 0.42, 0.34).add(V(0, 0.02 * flick, 0)), poleR);
+    ik(rich.armL, BW(rich, 0.22, 0.32, 0.3), poleL);
+    moneyState = { visible: true, pos: handWorld(rich.armR), fan: clamp(fan, 0, 1.15), wobble: flick, roll: 0.15 + 0.08 * flick, flat: false };
+    place(boy, BP, yB); guardArms(1);
+    aimHead(boy, moneyState.pos, 0.85);
+    setFace(boy, { browAngry: 0.7, blink: blinkAt('BOY', t) });
+    aimHead(grandpa, headWorld(rich), 0.7);
+  }
+  else if (s === 3) {
+    // GRANDFATHER on BENCH: "not for money — for labour"
+    setCam(V(-1.1, 1.16, 0.15), V(-1.14, 1.14, -0.12), V(-1.3, 1.04, -2.0), 36, lt, dur, G0.clone().add(V(0, 1.15, 0.15)), 0.02);
+    aimHead(grandpa, cam.pos, 0.85, [0.04 * beat(t), 0, 0.07]);
+    speakFace(grandpa, t, { smile: 0.9, lid: 0.45, browUp: 0.15 + 0.25 * sstep(1.2, 1.5, lt) });
+    const fin = sstep(1.15, 1.55, lt);
+    const stroke = 0.5 - 0.5 * Math.cos(2 * Math.PI * lt / (BEAT * 2));
+    grandpa.head.updateMatrixWorld(true);
+    ik(grandpa.armR, grandpa.head.localToWorld(grandpa.HC.clone().add(V(0.01, -0.17 - 0.12 * stroke, 0.21))), V(-1, -0.8, 0.1));
+    ik(grandpa.armL, vlerp(BW(grandpa, 0.13, 0.08, 0.36), BW(grandpa, 0.3, 0.66, 0.3), fin), V(1, -1, -0.2));
+    grandpa.armL.finger.visible = fin > 0.5;
+    place(boy, V(-0.42, 0, -1.48), yawTo(V(-0.42, 0, -1.48), G0));
+    place(rich, RP, yR);
+  }
+  else if (s === 4) {
+    // BOY hands RICH a lump of wet clay: "make one yourself!"
+    setCam(V(-0.78, 1.06, 3.05), V(-0.7, 1.04, 2.85), V(0.22, 1.0, 0.28), 40, lt, dur);
+    place(boy, B4, 0.5); place(rich, RP, -1.0);
+    rich.body.rotation.x = 0.15 + 0.05 * sstep(0.2, 1.0, lt);
+    const ext = easeInOut((lt - 0.3) / 0.6);
+    const xfer = easeInOut((lt - 0.95) / 0.6);
+    const cBoy = W2(boy, 0, lerp(0.5, 0.56, ext), lerp(0.2, 0.34, ext));
+    const cRich = BW(rich, 0, 0.2, 0.34);
+    const cc = vlerp(cBoy, cRich, xfer);
+    clayState = { visible: true, pos: cc, scale: V(1, 1, 1), yaw: lerp(0.5, -1.0, xfer) };
+    if (lt < 1.35) holdJarWith(boy, cc, 0.092, 0.0);
+    else {
+      const k = sstep(1.35, 1.7, lt);
+      pointAt(boy, boy.armR, headWorld(rich), k, poleR);
+      ik(boy.armL, vlerp(restHand(boy, boy.armL), BW(boy, 0.2, 0.1, 0.03), k), poleL);
+    }
+    aimHead(boy, lt < 1.6 ? headWorld(rich) : cam.pos, 0.85);
+    speakFace(boy, t, { smile: 0.55, browUp: 0.35 });
+    if (lt > 0.65) holdJarWith(rich, cc, 0.092, 0);
+    aimHead(rich, cc, 0.9);
+    const ew = sstep(1.3, 1.8, lt);
+    setFace(rich, { open: 0.12 * ew, browTilt: 0.7 * ew, browAngry: 0.25 * ew, blink: blinkAt('RICH', t), gy: -0.6 });
+  }
+  else if (s === 5) {
+    // RICH squeezes the clay — it oozes and collapses
+    const P = RP;
+    setCam(P.clone().add(V(0.05, 1.52, 1.6)), P.clone().add(V(0.03, 1.49, 1.4)), P.clone().add(V(0, 1.42, 0.1)), 40, lt, dur, P.clone().add(V(0, 1.4, 0.3)), 0.012);
+    place(rich, P, 0.0);
+    const ks = easeInOut((lt - 0.15) / 0.6);
+    const kc = easeIn((lt - 0.95) / 0.45);
+    const tremble = 0.006 * Math.sin(lt * 60) * (ks - kc > 0.2 ? 1 : 0);
+    rich.body.rotation.x = 0.05 + 0.04 * ks * (1 - kc);
+    const c0 = BW(rich, 0, 0.36, 0.34);
+    const cc = c0.clone().add(V(tremble, -0.03 * kc, 0));
+    const sx = lerp(lerp(1, 0.55, ks), 1.42, kc), sy = lerp(lerp(1, 1.35, ks), 0.62, kc), sz = lerp(lerp(1, 1.15, ks), 1.3, kc);
+    clayState = { visible: true, pos: cc, scale: V(sx, sy, sz), yaw: 0 };
+    const r = rightOf(rich);
+    if (lt < 1.2) {
+      const spread = lerp(0.095, 0.05, ks);
+      ik(rich.armR, cc.clone().addScaledVector(r, spread), poleR);
+      ik(rich.armL, cc.clone().addScaledVector(r, -spread), poleL);
+    } else richHoldsBlob(0);
+    dirtyHands(rich, lt > 0.4);
+    // drip falls off and splats on the floor
+    const d0 = 1.15;
+    if (lt > d0) {
+      const dt = lt - d0, y0 = c0.y - 0.08, y = y0 - 4.9 * dt * dt;
+      dripState = { visible: true, pos: V(c0.x + 0.03, Math.max(0.006, y), c0.z + 0.04), flat: y <= 0.006 ? 1 : 0 };
+    }
+    const shock = sstep(0.95, 1.2, lt);
+    aimHead(rich, lt < 1.6 ? cc : cam.pos, 0.95);
+    speakFace(rich, t, { browAngry: 0.6 * (1 - shock), browUp: shock, browTilt: 0.5 * shock, gy: lt < 1.6 ? -0.7 : 0 });
+    place(boy, P.clone().add(V(-0.75, 0, 0.3)), 1.2);
+  }
+  else if (s === 6) {
+    // GRANDFATHER: "hard, isn't it? that's why it is gold" — fireworks start
+    setCam(V(-0.86, 1.08, 0.82), V(-0.9, 1.05, 0.56), V(-1.04, 0.98, -1.95), 40, lt, dur, G0.clone().add(V(0, 1.1, 0.2)), 0.006);
+    aimHead(grandpa, cam.pos, 0.9, [0.03 * beat(t), 0, -0.05]);
+    speakFace(grandpa, t, { smile: 1, lid: 0.4, browUp: 0.25 });
+    const show = sstep(1.0, 1.5, lt);
+    ik(grandpa.armL, vlerp(BW(grandpa, 0.14, 0.08, 0.36), BW(grandpa, 0.44, 0.36, 0.22), show), V(1, -1, -0.2));
+    grandpa.armL.hand.rotation.z = 0.6 * show;
+    const stroke = 0.5 - 0.5 * Math.cos(2 * Math.PI * lt / (BEAT * 2));
+    grandpa.head.updateMatrixWorld(true);
+    ik(grandpa.armR, grandpa.head.localToWorld(grandpa.HC.clone().add(V(0.01, -0.17 - 0.12 * stroke, 0.21))), V(-1, -0.8, 0.1));
+    const hop = Math.abs(Math.sin(2 * Math.PI * t / (BEAT * 2))) * 0.02 * sstep(0.6, 1.0, lt);
+    place(boy, V(-0.76, hop, -1.6), -0.3);
+    aimHead(boy, lt < 2.2 ? headWorld(grandpa) : cam.pos, 0.85);
+    setFace(boy, { smile: 1, open: 0.25 + 0.15 * beat(t * 2), browUp: 0.6, blink: blinkAt('BOY', t) });
+    ik(boy.armR, BW(boy, -0.2, 0.1, 0.03), poleR); ik(boy.armL, BW(boy, 0.2, 0.1, 0.03), poleL);
+    place(rich, RP, yR);
+  }
+  else if (s === 7) {
+    // RICH hero shot, low angle, fireworks over the wall: "I'll work this new year!"
+    const P = RP;
+    setCam(P.clone().add(V(-0.38, 0.62, 1.95)), P.clone().add(V(-0.32, 0.55, 1.72)), P.clone().add(V(0, 1.32, 0)), 46, lt, dur);
+    heroPose(t, lt);
+  }
+  else {
+    // END: camera tilts up from the hero to the fireworks
+    const P = RP;
+    const k = easeInOut(lt / 2.0);
+    cam.pos.copy(P.clone().add(V(-0.32, 0.55, 1.72)).add(V(0, 0.15 * k, 0.3 * k)));
+    cam.look.copy(vlerp(P.clone().add(V(0, 1.32, 0)), V(0.0, 7.5, -6), k));
+    cam.fov = 46; cam.focus = null; cam.aperture = 0;
+    heroPose(t, CUTS[8] - CUTS[7] + lt);
+  }
+
+  // apply props
+  money.visible = moneyState.visible;
+  if (money.visible) {
+    money.position.copy(moneyState.pos);
+    money.lookAt(cam.pos); money.rotateZ(moneyState.roll);
+    setMoney(moneyState.fan, moneyState.wobble);
+  }
+  note.visible = false;
+  clay.visible = clayState.visible;
+  if (clay.visible) { clay.position.copy(clayState.pos); clay.scale.copy(clayState.scale); clay.rotation.set(0, clayState.yaw, 0); }
+  drip.visible = dripState.visible;
+  if (drip.visible) { drip.position.copy(dripState.pos); drip.scale.set(lerp(0.024, 0.04, dripState.flat), lerp(0.024, 0.006, dripState.flat), lerp(0.024, 0.04, dripState.flat)); }
+  sack.visible = sackState.visible;
+  sack.position.copy(sackState.pos); sack.rotation.y = sackState.yaw;
+  sack.scale.set(1 + 0.6 * sackState.squash, 1 - sackState.squash, 1 + 0.6 * sackState.squash);
+  sackShadow.visible = sack.visible; sackShadow.position.set(sackState.pos.x, 0.003, sackState.pos.z);
+  sackShadow.material.opacity = 0.55;
+  for (const ch of Object.values(CHARS)) {
+    ch.shadow.visible = ch.root.visible;
+    ch.shadow.position.set(ch.root.position.x, 0.003, ch.root.position.z + (ch === grandpa ? 0.3 : 0));
+  }
+}
+
+// ───────────────────────────── post: DOF, grain, vignette ─────────────────────────────
+const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(1); composer.setSize(W, H);
+composer.addPass(new RenderPass(scene, camera));
+const bokeh = new BokehPass(scene, camera, { focus: 1.0, aperture: 0.0, maxblur: 0.011 });
+composer.addPass(bokeh);
+composer.addPass(new OutputPass());
+const grainPass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uFrame: { value: 0 }, uGrain: { value: 0.03 }, uVig: { value: 0.28 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uFrame, uGrain, uVig; varying vec2 vUv;
+    float hash(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      float n = hash(vec3(floor(vUv * vec2(${W}.0, ${H}.0)), uFrame)) - 0.5;
+      c.rgb += n * uGrain;
+      vec2 d = (vUv - 0.5) * vec2(1.0, 1.25);
+      c.rgb *= 1.0 - uVig * smoothstep(0.32, 0.85, length(d));
+      gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), 1.0);
+    }`,
+});
+composer.addPass(grainPass);
+
+// ───────────────────────────── captions ─────────────────────────────
+function drawCaption(t) {
+  const aw = activeWord(t);
+  if (!aw) return;
+  const k = (t - aw.w.t0) / (4 / FPS);
+  const sc = 0.85 + 0.15 * easeOutBack(k);
+  ctx2d.save();
+  ctx2d.translate(540, 1150); ctx2d.scale(sc, sc);
+  ctx2d.font = '110px "Anton"';
+  ctx2d.textAlign = 'center'; ctx2d.textBaseline = 'middle';
+  ctx2d.lineJoin = 'round'; ctx2d.miterLimit = 2;
+  ctx2d.lineWidth = 20; ctx2d.strokeStyle = '#000';
+  ctx2d.strokeText(aw.w.text, 0, 0);
+  ctx2d.fillStyle = '#fff';
+  ctx2d.fillText(aw.w.text, 0, 0);
+  ctx2d.restore();
+}
+
+// ───────────────────────────── renderAt ─────────────────────────────
+function renderAt(t) {
+  t = clamp(t, 0, DURATION - 1e-6);
+  pose(t);
+  camera.position.copy(cam.pos); camera.fov = cam.fov; camera.updateProjectionMatrix();
+  camera.lookAt(cam.look);
+  scene.updateMatrixWorld(true);
+  // soft face fill near camera
+  faceFill.position.copy(cam.pos).add(V(0.3, 0.3, 0)); faceFill.intensity = 0.75;
+  const fw = updateFireworks(t);
+  const fl = Math.min(fw.flash, 1.6);
+  hemi.intensity = BASE.hemi + 0.35 * fl;
+  fwLight.intensity = 9 * fl;
+  if (fl > 0.001) fwLight.color.setRGB(fw.fc.r / fw.flash, fw.fc.g / fw.flash, fw.fc.b / fw.flash);
+  bokeh.enabled = cam.aperture > 0;
+  if (bokeh.enabled) {
+    bokeh.uniforms.focus.value = cam.focus.distanceTo(cam.pos);
+    bokeh.uniforms.aperture.value = cam.aperture;
+  }
+  grainPass.uniforms.uFrame.value = Math.floor(t * FPS + 1e-6) % 997;
+  composer.render();
+  ctx2d.clearRect(0, 0, W, H);
+  ctx2d.drawImage(glCanvas, 0, 0, W, H);
+}
+
+// ───────────────────────────── boot ─────────────────────────────
+async function boot() {
+  buildNote();
+  window.renderAt = renderAt;
+  window.renderFrame = (t) => { renderAt(t); return out.toDataURL('image/jpeg', 0.93); };
+  window.FPS = FPS; window.DURATION = DURATION; window.TOTAL_FRAMES = Math.round(FPS * DURATION);
+  const q = new URLSearchParams(location.search);
+  if (q.has('t')) { renderAt(parseFloat(q.get('t')) || 0); window.__frozen = true; }
+  else if (!q.has('headless')) {
+    renderAt(0);
+    const start = performance.now();
+    const loop = () => { renderAt(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+  window.__ready = true;
+}
+window.ready = boot();
+</script>
+</body>
+</html>
