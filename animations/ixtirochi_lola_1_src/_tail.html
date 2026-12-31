@@ -1,0 +1,50 @@
+// ---------- render ----------
+function render(gt){
+ L=[];PTS=[];stack=[I()];kst=[1];
+ const si=Math.min(8,Math.floor(gt/D));const lt=gt-si*D;
+ const e=SC[si](lt);
+ const proj=persp(e.fov*Math.PI/180,W/H,0.05,120);const view=lookAt(e.eye,e.tgt,[0,1,0]);const VP=mul(proj,view);
+ // shadow light
+ const c=e.tgt;const lpos=[c[0]-e.ld[0]*15,c[1]-e.ld[1]*15,c[2]-e.ld[2]*15];const LV=mul(ortho(-7,7,-7,7,0.1,40),lookAt(lpos,c,[0,1,0]));
+ gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,shF);gl.viewport(0,0,SM,SM);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(depP.p);gl.uniformMatrix4fv(depP.u.uLVP,false,LV);gl.bindVertexArray(cube);
+ gl.disable(gl.CULL_FACE);
+ for(const b of L){gl.uniformMatrix4fv(depP.u.uM,false,b.m);gl.drawElements(gl.TRIANGLES,36,gl.UNSIGNED_SHORT,0)}
+ gl.enable(gl.CULL_FACE);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,msF);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ // sky
+ gl.disable(gl.DEPTH_TEST);gl.useProgram(skyP.p);const u=skyP.u;
+ gl.uniform3fv(u.uTop,e.top);gl.uniform3fv(u.uBot,e.bot);gl.uniform3fv(u.uCloud,e.cloud);gl.uniform3fv(u.uMoonC,e.moonC);gl.uniform2fv(u.uMoon,e.moon);gl.uniform1f(u.uMoonR,e.moonR);
+ gl.uniform1f(u.uT,gt);gl.uniform1f(u.uSwirl,e.swirl);gl.uniform1f(u.uFlash,e.flash);gl.uniform1f(u.uEyes,e.eyes);gl.uniform1f(u.uStars,e.stars);gl.uniform1f(u.uAsp,W/H);
+ gl.bindVertexArray(quad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ gl.enable(gl.DEPTH_TEST);
+ gl.useProgram(boxP.p);const b=boxP.u;gl.uniformMatrix4fv(b.uVP,false,VP);gl.uniformMatrix4fv(b.uLVP,false,LV);gl.uniform3fv(b.uCam,e.eye);
+ gl.uniform3fv(b.uLD,e.ld);gl.uniform3fv(b.uLC,e.lc);gl.uniform3fv(b.uSky,e.sky);gl.uniform3fv(b.uGnd,e.gnd);gl.uniform3fv(b.uFog,e.fog);gl.uniform1f(b.uFogD,e.fogD);gl.uniform3fv(b.uRim,e.rim);gl.uniform1f(b.uShOn,1);
+ const pp=new Float32Array(NPL*3),pc=new Float32Array(NPL*3),pr=new Float32Array(NPL);e.pl.slice(0,NPL).forEach((l,i)=>{pp.set(l.p,i*3);pc.set(l.c,i*3);pr[i]=l.r});
+ gl.uniform3fv(b.uPP,pp);gl.uniform3fv(b.uPC,pc);gl.uniform1fv(b.uPR,pr);gl.uniform1i(b.uNP,Math.min(NPL,e.pl.length));
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shT);gl.uniform1i(b.uShM,0);
+ gl.bindVertexArray(cube);
+ for(const q of L){gl.uniformMatrix4fv(b.uM,false,q.m);gl.uniform3fv(b.uS,q.s);gl.uniform3fv(b.uC,q.c);gl.uniform3fv(b.uE,q.e);gl.uniform1f(b.uSp,q.sp);gl.drawElements(gl.TRIANGLES,36,gl.UNSIGNED_SHORT,0)}
+ // points
+ if(PTS.length){gl.useProgram(ptP.p);gl.uniformMatrix4fv(ptP.u.uVP,false,VP);gl.uniform1f(ptP.u.uPH,H);gl.uniform1f(ptP.u.uP11,proj[5]);
+  gl.bindVertexArray(ptVA);gl.bindBuffer(gl.ARRAY_BUFFER,ptB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(PTS),gl.DYNAMIC_DRAW);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,PTS.length/7);gl.depthMask(true);gl.disable(gl.BLEND);}
+ // resolve
+ gl.bindFramebuffer(gl.READ_FRAMEBUFFER,msF);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,sceneF);gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+ gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.bindVertexArray(quad);
+ const pass=(prog,src,dst,w,h,set)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,dst);gl.viewport(0,0,w,h);gl.useProgram(prog.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src);gl.uniform1i(prog.u.uT,0);if(set)set(prog.u);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)};
+ pass(brP,sceneT,bF[0],bw,bh);
+ for(let i=0;i<2;i++){pass(blP,bT[0],bF[1],bw,bh,u=>gl.uniform2f(u.uD,1.5/bw,0));pass(blP,bT[1],bF[0],bw,bh,u=>gl.uniform2f(u.uD,0,1.5/bh));}
+ pass(blP,bT[0],cF[0],cw,ch,u=>gl.uniform2f(u.uD,0,0));
+ for(let i=0;i<2;i++){pass(blP,cT[0],cF[1],cw,ch,u=>gl.uniform2f(u.uD,2/cw,0));pass(blP,cT[1],cF[0],cw,ch,u=>gl.uniform2f(u.uD,0,2/ch));}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(coP.p);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,sceneT);gl.uniform1i(coP.u.uT,0);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,bT[0]);gl.uniform1i(coP.u.uB,1);
+ gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,cT[0]);gl.uniform1i(coP.u.uB2,2);
+ gl.uniform1f(coP.u.uExp,e.exp*1.15);gl.uniform1f(coP.u.uGr,0.025);gl.uniform1f(coP.u.uSeed,gt*13.1);gl.uniform3fv(coP.u.uTint,e.tint);
+ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.activeTexture(gl.TEXTURE0);
+ return L.length;
+}
+window.renderFrame=(t)=>{const n=render(t);return cv.toDataURL('image/jpeg',0.95)};
+window.ready=true;
+</script></body></html>

@@ -13,6 +13,11 @@ Qorli tungi maydon, bloklardan yasalgan katta archa, soat minorasi (23:58 → 00
 
 ## Qismlar
 1. "Archa o'chdi" — yarim tunga 2 daqiqa qolganda archa o'chadi; bobo choy bilan uni yoqadi; mushaklar orasida qizil raketa uchta ko'zni ochadi. (yasaldi 2026-12-30)
-2. "Qizil qor" — 1-yanvar tongi: qor qizil bo'lib yog'adi, shahar odamlari uxlab qoladi; qorovullar bobodan yordam so'raydi.
+2. "Qizil qor" — 1-yanvar tongi: qor qizil bo'lib yog'adi, shahar odamlari uxlab qoladi; qorovullar bobodan yordam so'raydi. (yasaldi 2026-12-31, oxiri: choynak sovuyapti)
 3. "Choynak sinadimi?" — soya choynakdagi yoriqni nishonga oladi; bobo birinchi marta choynakni qo'yib yuboradi.
 4. "Yangi yil choyi" — bobo butun mahallani choyga chaqiradi; mehr nuri soyani orqaga quvadi; asosiy seriyaga (Sobir bobo 3-qism) ko'prik.
+
+## Ovozlar (har qismda bir xil)
+- Bobo — Pahlavon Mirzayev BvU4zSojYIQElGEUzxTw
+- Qorovul — Abdullox YY4lM0ZOtdbkftmYYnIQ
+- Soya — Abadjon b63rH61Ny1LpEnqZDAql (past ton 0,86 + aks-sado)
