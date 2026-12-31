@@ -14,7 +14,7 @@ Dvigatel: animations/xumcha_3_src/xumcha_1_engine_orig.html (1-qism manbasi, thr
 ## Qismlar
 1. "Bir million" — boy bolaning xumchasini 1 millionga oladi, sindiradi: ichida "Haqiqiy oltin — mehnat" qog'ozi. Bobo: "Omborda yana yuztasi bor." (joylandi 2026-12-29 13:08)
 2. "Bo'm-bo'sh xumcha" — bobo nabirasiga pulni mehnat bilan topishni o'rgatadi; "Sabr — kalit". (joylandi 2026-12-29 23:12)
-3. "Boyning loyi" — Yangi yil kechasi boy pul qopi bilan "yuzta xumcha"ni so'rab keladi; bola unga loy beradi; boy eplay olmaydi; "Yangi yilda men ham mehnat qilaman!" (yasaldi 2026-12-31)
+3. "Boyning loyi" — Yangi yil kechasi boy pul qopi bilan "yuzta xumcha"ni so'rab keladi; bola unga loy beradi; boy eplay olmaydi; "Yangi yilda men ham mehnat qilaman!" (yasaldi 2026-12-31; ovozli: ElevenLabs flow OysH0LwmNVDRWQyEs12M, composition gen 6o3p6XehTKNwwXq2rPPA)
 4. "Boyning birinchi xumchasi" — 1-yanvar: boy bobodan kulolchilik o'rganadi, birinchi xumchasi qiyshiq chiqadi, lekin uni sotmaydi.
 5. "Yuz birinchi xumcha" — boy va bola birga xumcha yasab bozorga chiqadi; tugadi.
 
